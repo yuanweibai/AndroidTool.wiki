@@ -2,5 +2,5 @@
 ### 1. [CoordinatorLayout 源码解析](CoordinatorLayout.md)
 分析 `CoordinatorLayout` 的 `onMeasure()` 、 `onLayout()` 过程，了解其 **嵌套滚动** 原理，即对 `NestScrollingParent2` 、`NestScrollingChild2`的源码有个充分的认识。
 
-### 2. [Android 四种启动模式](Android四种启动模式.md)
+### 2. [Android 四种启动模式](Android_LaunchMode.md)
 分析 `Activity` 的四种启动模式，以及 `Activity` 存放容器：任务栈。
