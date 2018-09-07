@@ -86,3 +86,7 @@ textView.setMovementMethod(ScrollingMovementMethod.getInstance());
 ```
 
 ---
+
+####4: 使用Notification注意事项
+1. 通过`NotificationCompat.Builder#setContent(RemoteView view)`设置通知栏的`View`时，**不能用我们自定义的`View`，如：`com.rango.example.MyView`；必须使用原生`View`，如：`TextView`等**。
+2. 当通知栏`View`中有按钮，如果此按钮的点击事件的`PendingIntent`跟`NotificationCompat.Builder#setContentIntent()`的`PendingIntent`都去一个地方，假如跳转到同一个`Activity`，则它们的`RequestCode`必须是不一样的，否则按钮的点击事件无效。
