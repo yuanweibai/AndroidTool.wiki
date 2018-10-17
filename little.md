@@ -90,3 +90,28 @@ textView.setMovementMethod(ScrollingMovementMethod.getInstance());
 ####4: 使用Notification注意事项
 1. 通过`NotificationCompat.Builder#setContent(RemoteView view)`设置通知栏的`View`时，**不能用我们自定义的`View`，如：`com.rango.example.MyView`；必须使用原生`View`，如：`TextView`等**。
 2. 当通知栏`View`中有按钮，如果此按钮的点击事件的`PendingIntent`跟`NotificationCompat.Builder#setContentIntent()`的`PendingIntent`都去一个地方，假如跳转到同一个`Activity`，则它们的`RequestCode`必须是不一样的，否则按钮的点击事件无效。
+
+---
+
+####5、setPivotX()、setPivotY()
+通过`setPivotX()`、`setPivotY()`可以设置`View`的旋转和缩放中心，默认`View`的旋转和缩放中心是此`View`的**中心点**。
+
+**这两个方法对应坐标的原点是该`View`的左上角**，因此计算`setPivotX()`、`setPivotY()`对应的值时，应以该`View`的左上角的坐标为原点（0，0）进行计算。
+
+---
+####6、MotionEvent#getX()、getY()、getRawX()、getRawY()
+1. `getRawX()`、`getRawY()`是**以屏幕的左上角为原点计算的**，即无论是否全屏，是否有状态栏，都是**以屏幕的左上角为原点计算的**。
+2. `getX()`、`getY()`是相对于**触摸区域（即当前`View`）**左上角的绝对坐标（x,y），即此坐标会随着`View`的移动而变化，**此坐标包含了此`View`的`translationX`、`translationY`**
+
+备注：因此当我们使用`getX()`、`getY()`计算位移来移动`View`时，就会发生`View`抖动的现象，因为`View`移动的过程中，它的左上角的坐标也在变。
+
+---
+
+####7、android:includeFontPadding
+`TextView`会默认在上下留白一定的距离，左右默认没有留白，我们可以用`TextView`的属性:`android:includeFontPadding="false"`来去除上下的留白，默认是`true`。
+
+备注：此属性可能会导致中文顶部被切掉一部分；
+
+---
+
+
