@@ -1,9 +1,13 @@
 ##Webp调研
 
 ###一、概述
-[参考](....)
+[参考1](https://developers.google.com/speed/webp/docs/cwebp)
+
+[参考2](https://developer.android.com/guide/topics/media/media-formats)
 
 **`webp`对于`android`版本号的要求：**
+
+![webp_support](images/webp_support_api.png)
 
 * `api >= 17`: 对于`webp`完全支持，包括半透明的`webp`图；
 * `17 > api >= 14`: 只支持完全不透明的`webp`图，如果**强行**加载了半透明的`webp`图，会显示空白，不会崩溃；
@@ -24,13 +28,13 @@ Webp支持静态图，也支持动态图（序列帧）。
 
 ####风险：
 #####1. `Glide`不支持`webp`动画加载，需要增加第三方库支持`webp`动画，不知道对Android手机的支持度如何？？？
-* `com.zlc.glide:webpdecoder:1.3.4.8.0` // `4.8.0`是`Glide`的版本号，体积 = ？？？
-* `com.facebook.fresco:animated-webp:1.9.0` // 体积 = ？？？
+* `com.zlc.glide:webpdecoder:1.3.4.8.0` // `4.8.0`是`Glide`的版本号，Mac磁盘占用 = 868KB
+* `com.facebook.fresco:animated-webp:1.9.0` // Mac磁盘占用 = 12KB，但是需要额外添加一些代码，见下方：**`webp`动画加载方式**
 
 #####2. 由于`api-16`不支持半透明的`webp`图片，所以我们可以采取以下三种方案：
 * 把`minSdkVersion`升至`17`；**（推荐方案）**
 * 寻找兼容方案；
-* 不作为，只是显示不出，不会崩溃（还需要测试）。
+* 容忍这个bug，只是显示不出，不会崩溃（还需要测试）。
 
 ###二、安装`webp`转换工具
 **Mac-命令行：**
@@ -39,7 +43,6 @@ Webp支持静态图，也支持动态图（序列帧）。
  brew install webp
  ```
 ###三、转换方法
-[参考](https://developers.google.com/speed/webp/docs/cwebp)
 
 ####1. 命令行
 
@@ -134,9 +137,8 @@ imageView.setImageResource(R.drawable.webp_format)
 ```
 
 ####2. `webp`动画的加载方式
-1. `Glide`库 + 第三方库：
-   * `com.zlc.glide:webpdecoder:1.3.4.8.0` // `4.8.0`是`Glide`的版本号，体积 = ？？？
-   * `com.facebook.fresco:animated-webp:1.9.0` // 体积 = ？？？
+1. `Glide`库 + 第三方库`webpdecoder`：
+   * `com.zlc.glide:webpdecoder:1.3.4.8.0` // `4.8.0`是`Glide`的版本号，Mac磁盘占用内存 = 868KB
 
    ```
 //webp动画文件需放在assets文件夹下
@@ -145,4 +147,27 @@ GlideApp.with(this)
         .into(imageView);
    ```
 
-2. `fresco`库：
+2. `Glide`库 + `fresco：animated-webp`库：
+
+    [参考GlideWebpSupport](https://github.com/roths/GlideWebpSupport)
+    * `com.facebook.fresco:animated-webp:1.9.0` // Mac磁盘占用内存 = 12KB
+
+    1. 添加五个类，见参考
+    2. 在`Application#onCreate()`方法中添加如下代码：
+    
+       ```
+        ResourceDecoder decoder = new WebpResourceDecoder(this);
+        ResourceDecoder byteDecoder = new WebpBytebufferDecoder(this);
+        // use prepend() avoid intercept by default decoder
+        Glide.get(this).getRegistry()
+                .prepend(InputStream.class, Drawable.class, decoder)
+                .prepend(ByteBuffer.class, Drawable.class, byteDecoder);
+       ```
+    3. 加载`webp`动画
+    
+       ```
+       //webp动画文件需放在assets文件夹下
+       GlideApp.with(this)
+               .load("file:///android_asset/anim.webp")
+               .into(imageView);
+       ```
