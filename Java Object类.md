@@ -7,7 +7,7 @@
 ###hashCode():  
 1.  hashCode如果不等，则在哈希表必是两个数据；
 2. hashCode相等，equals为true，则是一个数据，equals为false，则为两个数据；
-3. equals为false，hashCode相等，则会影响HashMap的存储性能；
+3. equals为false，hashCode相等，则会影响HashMap的存储性能，即在get(K)时会增加碰撞的机率；
 4. 因此如果重写了equals，也必须重写hashCode，使得equals为ture，hashCode相等，equals为false，hashCode不等；
 
 ###equals()
