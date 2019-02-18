@@ -42,7 +42,7 @@
 40. git stash apply // 应用最上层的记录
 41. git stash pop  //应用最上层的记录
 42. git stash apply stash@{1} // 应用第二个stash
-43. git reflog //查看 Git 仓库中的引用的移动记录，即HEAD的移动记录
+43. git reflog //查看 Git 仓库中的引用的移动记录，默认是HEAD的移动记录
 
 
 **备注：**
