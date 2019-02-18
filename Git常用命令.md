@@ -29,11 +29,20 @@
 27. git reset —soft commit_id // 撤销已提交的commit，不会修改暂存区和工作区
 28. git reset —mixed commit_id //撤销已提交的commit和暂存区，不会修改工作区
 29. git reset —hard commit_id // 彻底将工作区、暂存区和已提交的commit恢复到指定的commit_id
-30. git checkout .  //舍弃工作目录下的所有修改
-31. git merge branch_name// 将分支branch_name合并到当前分支，并生成一个新的commit，如果合并有冲突，手动解完，再次add -> commit就可以了
-32. git merge --abort // 取消合并
-33. git rebase branch_name  // 已branch_name作为基础点 
-34. git rebase -i //交互式rebase
+30. git reset —hard HEAD^ //回退一个commit，”^”的数量有几个，就回退几个
+31. git checkout .  //舍弃工作目录下的所有修改
+32. git merge branch_name// 将分支branch_name合并到当前分支，并生成一个新的commit，如果合并有冲突，手动解完，再次add -> commit就可以了
+33. git merge --abort // 取消合并
+34. git rebase branch_name  // 已branch_name作为基础点 
+35. git rebase -i //交互式rebase
+36. git revert commit_id // 撤销此commit，此命令会生成一个新的commit，push就可以了
+37. git stash // 保存到临时工作目录，从来没有被add过的文件无法识别，可以先 add 然后再stash，或者git stash -u
+38. git stash push -m message  //保存到临时工作目录，message是描述
+39. git stash list // 列出所有保存在临时工作目录下的记录
+40. git stash apply // 应用最上层的记录
+41. git stash pop  //应用最上层的记录
+42. git stash apply stash@{1} // 应用第二个stash
+43. git reflog //查看 Git 仓库中的引用的移动记录，即HEAD的移动记录
 
 
 **备注：**
@@ -46,3 +55,13 @@
 6. 工作目录：还没有添加到暂存区的内容，可以通过git add添加
 7. 如果一个文件从来没有被git add, 那通过diff是看不到此文件的，因为此文件不被git识别
 8. git reset 只撤销本地commit，如果是远程commit，则相当于checkout的作用
+
+
+**commit偏移**
+>
+说明：在 Git 中，有两个「偏移符号」： ^ 和 ~。
+>
+^ 的用法：在 commit 的后面加一个或多个 ^ 号，可以把 commit 往回偏移，偏移的数量是 ^ 的数量。例如：master^ 表示 master 指向的 commit 之前的那个 commit； HEAD^^ 表示 HEAD 所指向的 commit 往前数两个 commit。
+>
+~ 的用法：在 commit 的后面加上 ~ 号和一个数，可以把 commit 往回偏移，偏移的数量是 ~ 号后面的数。例如：HEAD~5 表示 HEAD 指向的 commit往前数 5 个 commit。
+>
