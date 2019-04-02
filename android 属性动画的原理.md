@@ -78,6 +78,20 @@ ObjectAnimator
 
 `Choreographer`是一个单例，作用就相当于一个动画进度管理者，它内部定义了Handler，动画一旦触发，它就会通过Handler发送消息来一帧一帧的更新，每更新完一帧，就发送一条消息来更新下一帧，**两帧之间间隔至少10ms**。
 
+###二、补间动画
+
+```
+/**
+ * 1. fromXDelta ：视图在水平方向x 移动的起始值
+ * 2. toXDelta ：视图在水平方向x 移动的结束值
+ * 3. fromYDelta ：视图在竖直方向y 移动的起始值
+ * 4. toYDelta：视图在竖直方向y 移动的结束值
+ */
+Animation translateAnimation = new TranslateAnimation(0，500，0，500);
+translateAnimation.setDuration(3000);
+mButton.startAnimation(translateAnimation);
+```
+上述是最简单的实现了。
 
 
 
