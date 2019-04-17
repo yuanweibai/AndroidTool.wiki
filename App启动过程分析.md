@@ -3,9 +3,7 @@
 
 [App首次启动流程图](images/app_start_progress.jpg)
 
-[ContentProvider和Application启动流程图](images/ContentProviderAndApplication.jpg)
-
-[Activity启动流程图](images/)
+[Application、ContentProvider、Activity的启动流程](images/Application-ContentProvider-Activity-start-progress.jpg)
 
 **详细流程如上图**
 
