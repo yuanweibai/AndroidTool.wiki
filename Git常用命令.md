@@ -1,4 +1,6 @@
-##Git 命令
+##Git
+
+###一、Git 常用命令
 
 1. git clone 复制的地址
 2. git log     //查看git提交记录
@@ -65,3 +67,7 @@
 >
 ~ 的用法：在 commit 的后面加上 ~ 号和一个数，可以把 commit 往回偏移，偏移的数量是 ~ 号后面的数。例如：HEAD~5 表示 HEAD 指向的 commit往前数 5 个 commit。
 >
+
+###二、Git Submodule 的增加与删除
+
+[参考](https://www.jianshu.com/p/957f5903b6b8)
