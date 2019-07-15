@@ -1,6 +1,7 @@
 ##以Launcher为例
 
 1. 下载`Android studio`, 安装过程中会自动下载`Android Sdk`，`Android Studio`会包含`JDK`的，也是推荐使用此`JDK`，你也可以自己去`JDK`官网下载。
+2. 在`git.ihandysoft.com`中设置`git`密码；
 2. 安装Git，在终端输入git，回车，此时自动弹出对话框，安装git
 3. Git 安装成功后，clone 项目到本地；
 4. 首先切换分支到develop，在终端中切换到`app_crystalllauncher_android`的根目录，然后运行`SaveAccountInfo`脚本，如：`./SaveAccountInfo`
