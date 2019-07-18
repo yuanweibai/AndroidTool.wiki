@@ -1,0 +1,155 @@
+## Activity 生命周期
+
+![activity](images/Activity_Lifecycle.jpg)
+
+
+**主动调用 `finish()` 方法：**
+
+1. 如果直接在`onCreate()`方法中调用`finish()`方法，则`Activity`整个生命周期只会调用`onCreate()`和`onDestroy()`方法；
+2. 如果直接在`onResume()`方法中调用`finish()`方法，则`Activity`整个生命周期会调用`onCreate()` 、 `onStart()` 、 `onResume()` 、`onPause()` 、`onStop()` 和`onDestroy()`方法；
+3. 如果直接在`onAttachToWindow()`方法中调用`finish()`方法，则`Activity`整个生命周期会调用`onCreate()` 、 `onStart()` 、 `onResume()` 、`onAttachedToWindow()` 、`onPause()` 、`onStop()` 、`onDestroy()` 和 `onDetachedFromWindow()` 方法；
+
+**手机灭屏：**
+
+会调用当前 `Activity` 的 `onPause()` 和 `onStop()` 方法；
+
+**点击手机返回键：**
+
+相当于在 `onAttachedToWindow()` 中调用 `finish()` 方法，会调用 `onPause()` 、`onStop()` 、`onDestroy()` 和 `onDetachedFromWindow()` 方法；
+
+**在主动启动`Activity`时，会调用`onNewIntent()` 方法：**
+
+只有在要启动的 `Activity` 是 `singleTop` 、`singleTask` 或者 `singleInstance` 的启动模式且都是复用上一个 `Activity` (不需要创建新的 `Activity` 实例)时才会调用 `onNewIntent()` 方法，具体如下：
+
+1. 当此 `Activity` 处于 `onStop()` 的状态时，会依次调用 `onNewIntent()` -> `onRestart()` -> `onStart()` -> `onResume()`
+2. 当在当前 `Activity` 中重新启动当前 `Activity` 时，会依次调用 `onPause()` -> `onNewIntent()` -> `onResume()`
+3. 当把 `Launcher` 设默且此 `Launcher` 处于 `onResume()` 状态，此时点击 `home` 键，会再次启动 `Launcher`，但是此时只会调用 `onNewIntent()` 方法。
+
+**其他：**
+
+1. `onDestroy()` 方法只有在出 `Activity` 任务栈的时候调用，且有时候由于系统资源紧张，回收了`Activity`，那此 `Activity` 的 `onDestroy()` 就不会调用了；
+2. 调用 `finish()` 方法 或者点击返回键，都是主动销毁当前 `Activity`，当前任务栈的下一个 `Activity` 被迫启动，因此要启动的那个 `Activity` 会调用 `onRestart()` 、`onStart()` 和 `onResume()` 方法；**肯定不会调用 `onNewIntent()` 方法，此方法只有在主动启动该 `Activity` 的时候才有可能调用。**
+3. `onNewIntent()` 方法中必须调用 `setIntent()`方法重新设置 `Intent`，否则通过 `getIntent()` 获得的 `Intent` 对象是老的 `Intent` 对象；
+
+**总结：**
+
+1. 由于 `onDestroy()` 方法只有在出栈的时候才可能调用，所以最好是在 `onStop()` 方法中做一些释放资源等操作；
+
+### Activity生命周期分析：
+
+####1. 当Activity：A启动另一个Activity：B的生命周期过程：
+ 
+ A.onPause() -> B.onCreate() -> B.onStart() -> B.onResume() ->  A.onStop();    
+
+####2、当activity退到后台，再回到前台的生命周期过程：
+                    
+ - 退到后台： onPause() -> onStop();
+ - 回到前台：onRestart() -> onStart() -> onResume();
+
+####3、只调用onPause()方法，不调用onStop()方法的时机：
+                        
+当一个Activity：B的theme ＝"@android:style/Theme.Dialog”时，那在另一个Activity：A中启动Activity：B时，生命周期过程：
+
+- 弹出Activity：B时：A.onPause() -> B.onCreate() -> B.onStart() -> B.onResume(); 
+- 退出Activity：B时：B.onPause() -> A.onResume() -> B.onStop() -> B.onDestroy();
+ 
+经过实验所得，用AlertDialog、DialogFragment等非Activity式的dialog作为Dialog弹出时，并不会调用当前Activity的onPause方法；
+    
+猜想：只有在Activity之间跳转时，才会有Activity的生命周期的调用。
+
+####4、同时调用onPause()、onStop()方法的时机：
+
+1. Activity: A 跳转到Activity: B的生命周期过程: A.onPause() -> B.onCreate() -> B.onStart() -> B.onResume() ->  A.onStop();    
+2. 退到后台：onPause() -> onStop();    
+
+####5、同时调用onPause()、onStop()、onDestroy()方法的时机：
+                        
+onDestroy()方法是在主动调用activity.finish()或者此activity被剔出任务栈的时候调用；
+
+1. 点击返回键，其实也是调用了activity的finish()方法，Activity: B是当前activity，Activity: A是返回后的Activity，生命过程如下（如果A还没被回收）：**B.onPause() -> A.onRestart() -> A.onStart() -> A.onResume() -> B.onStop() -> B.onDestroy()**;
+2. 出栈，假如从栈低到栈顶的Activity顺序如: **A -> B -> C -> D -> E**，现在要从Activity: E跳转到Activity: A，且Activity: A的启动模式是singleTask，那在启动A的时候，必先将A上面的activity剔出任务栈，其生命周期过程如下：（A、B、C、D目前都已经调了onStop()方法）B.onDestroy() -> C.onDestroy() -> D.onDestroy() -> E.onPause() -> A.onRestart() -> A.onStart() -> A.onResume() -> E.onStop() -> E.onDestroy();
+    
+####6、当一个activity处于onPause()、onStop()时，系统内存不足的情况下，就会回收此Activity，且剔出任务栈，但并不会走onDestroy()方法；当再次需要此Activity时，会重新创建此Activity;
+
+####7、当一个应用突然被kill掉的时候，onPause()方法是一定会走的，而onStop()、onDestroy()就不一定会走了；因此我们可以在onPause()方法中做一些数据的保存等，以便将来可以恢复；（？？？？？）
+                               
+####8、状态区：
+
+整个生命周期：onCreate() -> onDestroy()， onCreate()方法中可以做一些初始化操作，onDestroy()方法中做一些资源释放的操作，尽量放在onStop()方法中吧，onDestroy()方法可能调用不及时，也可能会不调；
+
+可见生命周期：onStart() -> onStop(),  当activity完全不可见时，就会调用onStop()方法，我们可以在onStart()方法注册BroadcastReceiver来监听一些事件，在onStop()方法中注销BroadcastReceiver;
+
+前台生命周期：onResume() -> onPause(),  这段时间，此activity在其他activity的前面，可以获取到用户的焦点；
+
+####9、activity:A 启动activity:A 
+
+当 Activity:A 的启动模式是singleTop 、singleTask、singleInstance的时候, 其生命周期如下：
+> A.onPause() -> A.onNewIntent() -> A.onResume();
+
+当Activity:A 的启动模式是standard的时候，会重新创建一个Activity:A 的实例，记为A1，其生命周期如下：
+> A.onPause() -> A1.onCreate() -> A1.onStart() -> A1.onResume() -> A.onStop();
+
+
+## Android 四种启动模式
+`Android` 四大组件中，只有 `Activity` 具有该属性，其他的没有。
+
+任务栈是存放 `Activity` 的容器，一个应用可以拥有多个任务栈，是否在同一个任务栈，是由两个属性决定的：
+
+1. 启动模式：`launchMode`
+2. 关联: `taskAffinity`
+
+**备注：**
+
+- `Activity` 是否在同一个任务栈，跟是否在同一个进程是没有关系的。（不管是私有进程，还是全局进程）
+ 
+### 一、[taskAffinity](https://developer.android.com/guide/topics/manifest/activity-element?hl=zh-cn#aff)
+同一个应用中，默认 `taskAffinity`是一样的，都是包名，即具有关联性；除非单独指定一个值（字符串），这就没有关联了。
+
+`taskAffinity` 值的规范：xxx.yyy，如果设置为xxx，就会导致该应用安装不上，提示错误：
+
+> Installation failed with message INSTALL_PARSE_FAILED_MANIFEST_MALFORMED. It is possible that this issue is resolved by uninstalling an existing version of the apk if it is present, and then re-installing.
+
+### 二、在一个应用中新起一个进程
+`android:process=` ，如果是冒号（":"）开头，则是私有进程，如果是小写字母开头，则是全局进程；
+
+设置全局进程时，值的规范是 xxx.yyy，如果是xxx，就会导致该应用安装不上，提示错误:
+
+> Installation failed with message INSTALL_PARSE_FAILED_MANIFEST_MALFORMED. It is possible that this issue is resolved by uninstalling an existing version of the apk if it is present, and then re-installing.
+
+### 三、启动模式
+####1. standard (默认模式)
+存放位置跟 `taskAffinity` 没有关系；
+
+首先是判断启动该 `Activity` 的 `Activity` 的启动模式，如果是 `singleInstance`，则继续往前找，直到找到启动模式不是 `singleInstance` 的 `Activity`（假设此 `Activity` 是 `Activity_C`）,然后才开始以下操作：
+
+- 新建一个该 `Activity` 实例，放在 `Activity_C` 所在任务栈的栈顶。
+
+####2. singleTop
+存放位置跟 `taskAffinity` 没有关系；
+
+首先是判断启动该 `Activity` 的 `Activity` 的启动模式，如果是 `singleInstance`，则继续往前找，直到找到启动模式不是 `singleInstance` 的 `Activity`（假设此 `Activity` 是 `Activity_C`）,然后才开始以下判断：
+
+检查 `Activity_C` 所在任务栈的栈顶：
+
+- 如果是该 `Activity` 的实例，则复用该 `Activity` 的实例，且通过调用其 `onNewIntent()` 方法向其传 `Intent` 对象；
+- 如果不是该 `Activity` 的实例，则新建一个该 `Activity` 的实例，放在 `Activity_C` 所在任务栈的栈顶；
+
+####3. singleTask
+首先是判断启动该 `Activity` 的 `Activity` 的启动模式，如果是 `singleInstance`，则继续往前找，直到找到启动模式不是 `singleInstance` 的 `Activity`（假设此 `Activity` 是 `Activity_C`）,然后才开始以下判断：
+
+检查 `Activity_C` 所在任务栈中是否存在该 `Activity` 的实例：
+
+- 存在该 `Activity` 的实例，则先把该 `Activity` 实例之上的任务（其他 `Activity` 实例）从 `Activity_C` 所在任务栈中弹出，然后复用该 `Activity` 实例，且通过调用其 `onNewIntent()` 方法向其传 `Intent` 对象；
+- 不存在该 `Activity` 的实例，且该 `Activity` 的 `taskAffinity` 与 `Activity_C` 的 `taskAffinity` 相同，则会新建一个该 `Activity` 的实例，并压入 `Activity_C` 所在的任务栈，放在栈顶；
+- 不存在该 `Activity` 的实例，且该 `Activity` 的 `taskAffinity` 与 `Activity_C` 的 `taskAffinity` 不同，则先新建一个任务栈来存放该 `Activity` 的实例。
+
+####4. singleInstance
+存放位置跟 `taskAffinity` 没有关系；
+
+首先全局检查，判断是否存在该 `Activity` 的实例，如果有，则复用该 `Activity` 实例，且通过其 `onNewIntent()` 方法向其传 `Intent` 对象；
+
+如果不存在，则新建一个任务栈来存在该 `Activity` 的实例，且该 `Activity` 实例始终是**该任务栈唯一仅有**的成员。
+
+### 四、总结
+1. `Activity` 存放在那个任务栈中，跟此 `Activity` 所属的进程没有关系，只跟 `launchModel` 和 `taskAffinity` 有关；
+2. 当 `Activity` 的启动模式是 `singleTop` 、 `singleTask` 或者 `singleInstance` 的时候，记得必须要重写其 `onNewIntent()` 方法，因为有时候 `Intent` 对象是通过 `onNewIntent()` 方法传递的，**完整的流程：`onNewIntent()` -> `onRestart()` -> `onStart()` -> `onResume()`**;
