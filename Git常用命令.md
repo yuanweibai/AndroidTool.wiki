@@ -1,6 +1,6 @@
 ##Git
 
-###一、Git 常用命令
+### 一、Git 常用命令
 
 1. git clone 复制的地址
 2. git log     //查看git提交记录
@@ -71,3 +71,7 @@
 ###二、Git Submodule 的增加与删除
 
 [参考](https://www.jianshu.com/p/957f5903b6b8)
+
+### 三、Git 密钥
+
+[参考](https://www.liuguogy.com/archives/git-bash-connect-failed.html)
