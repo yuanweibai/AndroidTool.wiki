@@ -1,0 +1,1 @@
+[参考](https://droidyue.com/blog/2015/07/18/anr-in-android/)
