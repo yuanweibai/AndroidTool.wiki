@@ -193,15 +193,19 @@ new Thread(new Runnable() {
 
 `IntentService` 是 `HandlerThread` 与 `Service` 的结合。需要继承 `IntentService`，实现其 `onHandleIntent` 方法，且必须通过 `startService()` 方法来启动该 `Service`，不能通过 `bindService()` 方法绑定。
 
-线程的优先级默认是 `Process#THREAD_PRIORITY_DEFAULT`，与 `UI线程` 的优先级一样。
+`Service#stopSelf(int startId)` 方法只有在 `startId` 是最新值的时候，才会真正销毁 `Service`，并调用 `onDestroy()` 方法；`stopSelf()` 或 `stopSelf(-1)` 就会直接销毁 `Service`，且调用 `onDestroy()` 方法。
+
+`IntentService` 中调用的 `stopSelf(int startId)` 方法，**这因为如此`IntentService` 才可以在一个生命周期内处理多个请求**。在上一个请求还没有处理完之前，发送下一个请求，这样 `onStartCommand()` 方法再次被调用，`startId` 更新，因此上一个请求中执行 `stopSelf(int startId)` 无效，`IntentService` 这就实现了在一个生命周期内处理多个请求。
 
 **优点：**
 
 1. 任务是串行的，需要排队，不会存在线程安全的问题；
-2. 当队列中没有任务时，会自动销毁；
+2. 一个生命周期内可以执行多个请求，即当上一个请求还没有执行完时，发送下一个请求；当最后一个请求执行完时，还没有新的请求，就会销毁 `Service`，调用 `onDestroy()` 方法。
 
 **缺点：**
 
-不能更改线程优先级；
+线程的优先级默认是 `Process#THREAD_PRIORITY_DEFAULT`，与 `UI线程` 的优先级一样，且不能更改。
 
-####4、
+####4、AsyncTask
+
+
