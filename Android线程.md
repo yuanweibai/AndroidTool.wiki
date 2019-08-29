@@ -115,6 +115,9 @@
 
 进程的属性变化也会影响到线程的调度，当一个 `app` 进入后台，该 `app` 所属的整个线程都将进入 `background group`，以确保前台进程获得尽可能多的 `CPU` 资源。
 
+###三、线程关键字
+
+
 ###三、启动线程的方式
 
 ####1、new Thread 方式
@@ -176,7 +179,11 @@ new Thread(new Runnable() {
 
 ####2、HandlerThread
 
-`HandlerThread` 是结合 `Handler`机制和 `Thread`的特性，可以实现在子线程中按照队列的方式执行任务。
+`HandlerThread` 是结合 `Handler`机制和 `Thread`的特性，可以在子线程中按照队列的方式执行任务。
+
+`HandlerThread` 是继承 `Thread` 的，在 `HandlerThread#run()` 初始化 `Looper` 的，且调用 `Looper.loop()` 方法开启队列查询；我们可以通过 `HandlerThread#getThreadHandler()` 方法获取 `Handler` 对象；通过 `HandlerThread#quit()` 获取 `HandlerThread#quitSafely()` 方法停止 `HandlerThread` 线程。
+
+`HandlerThread#quit()` 会移除所有的消息，**包括延迟消息和非延迟消息**，然后立即停止；但是 `HandlerThread#quitSafely()` 方法会移除**所有的延迟消息**，把非延迟消息执行完后，然后才停止线程；此两个方法一旦调用，将不在接受新的消息。
 
 线程的默认优先级是 `Process#THREAD_PRIORITY_DEFAULT`，与 `UI线程` 的优先级一样，因此可以考虑将线程优先级设置为 `Process#THREAD_PRIORITY_BACKGROUND`；可以通过 `HandlerThread` 的构造方法设置线程优先级。
 
@@ -193,7 +200,7 @@ new Thread(new Runnable() {
 
 `IntentService` 是 `HandlerThread` 与 `Service` 的结合。需要继承 `IntentService`，实现其 `onHandleIntent` 方法，且必须通过 `startService()` 方法来启动该 `Service`，不能通过 `bindService()` 方法绑定。
 
-`Service#stopSelf(int startId)` 方法只有在 `startId` 是最新值的时候，才会真正销毁 `Service`，并调用 `onDestroy()` 方法；`stopSelf()` 或 `stopSelf(-1)` 就会直接销毁 `Service`，且调用 `onDestroy()` 方法。
+**`Service#stopSelf(int startId)` 方法只有在 `startId` 是最新值的时候，才会真正销毁 `Service`，并调用 `onDestroy()` 方法；`stopSelf()` 或 `stopSelf(-1)` 就会直接销毁 `Service`，且调用 `onDestroy()` 方法。**
 
 `IntentService` 中调用的 `stopSelf(int startId)` 方法，**这因为如此`IntentService` 才可以在一个生命周期内处理多个请求**。在上一个请求还没有处理完之前，发送下一个请求，这样 `onStartCommand()` 方法再次被调用，`startId` 更新，因此上一个请求中执行 `stopSelf(int startId)` 无效，`IntentService` 这就实现了在一个生命周期内处理多个请求。
 
@@ -208,4 +215,114 @@ new Thread(new Runnable() {
 
 ####4、AsyncTask
 
+`AsyncTask` 不仅仅把耗时任务丢进子线程中执行，而且还提供了回调函数，当任务执行完，会把结果 `post` 到主线程中，还是监听任务进度，主要函数如下：
+
+* `onPreExecute()`: 主线程中运行，之前任务前的准备；
+* `doInBackground(...)`: 子线程中执行，执行正真的耗时任务；
+* `onProgressUpdate()`: 主线程中运行，任务进度监听，需要 `publishProgress()` 方法配合，即可以在 `doInBackground()` 方法中利用 `publishProgress()` 方法传递任务进度； 
+* `onPostExecute(...)`: 主线程中运行，将执行结果返回；
+
+####4.1 `AsyncTask` 执行串行和并行两种方式
+
+####4.1.1 `execute()`方法是以串行的方式执行任务
+
+`AsyncTask` 内部实现了一个 `Executor`，如下：
+
+```
+private static class SerialExecutor implements Executor {
+    final ArrayDeque<Runnable> mTasks = new ArrayDeque<Runnable>();
+    Runnable mActive;
+    public synchronized void execute(final Runnable r) {
+        mTasks.offer(new Runnable() {
+            public void run() {
+                try {
+                    r.run();
+                } finally {
+                    scheduleNext();
+                }
+            }
+        });
+        if (mActive == null) {
+            scheduleNext();
+        }
+    }
+    protected synchronized void scheduleNext() {
+        if ((mActive = mTasks.poll()) != null) {
+            THREAD_POOL_EXECUTOR.execute(mActive);
+        }
+    }
+}
+```
+
+`SerialExecutor` 中用 `ArrayDeque` 把任务保存起来，而 `ArrayDeque` 是一个队列的数据结构，按照先后顺序来执行任务，但是最终还是交给了 `THREAD_POOL_EXECUTOR` 去处理。
+
+####4.1.2 `executeOnExecutor()`是以并行的方式执行任务
+
+`executeOnExecutor()` 方法需要传入一个 `Executor`，其实 `AsyncTask` 自己定义了一个 `Executor`，如下：
+
+```
+ public static final Executor THREAD_POOL_EXECUTOR;
+
+ static {
+        ThreadPoolExecutor threadPoolExecutor = new ThreadPoolExecutor(
+                CORE_POOL_SIZE, MAXIMUM_POOL_SIZE, KEEP_ALIVE_SECONDS, TimeUnit.SECONDS,
+                sPoolWorkQueue, sThreadFactory);
+        threadPoolExecutor.allowCoreThreadTimeOut(true);
+        THREAD_POOL_EXECUTOR = threadPoolExecutor;
+ }
+```
+因此我们可以 `executeOnExecutor(AsyncTask.THREAD_POOL_EXECUTOR,...)`。
+
+####4.2 线程切换
+
+`AsyncTask` 中定义了一个主线程的 `Handler`，如下：
+
+```
+private static Handler getMainHandler() {
+   synchronized (AsyncTask.class) {
+       if (sHandler == null) {
+          sHandler = new InternalHandler(Looper.getMainLooper());
+       }
+       return sHandler;
+   }
+}
+```
+程序就可以利用此 `Handler` 来实现从子线程切换到主线程了。
+
+####4.3 
+
+
+###四、停止线程的方式
+
+线程停止对程序来说很重要，否则很容易造成内存泄漏。以下介绍两种可行的停止线程的方式。
+
+####1. 利用捕获 `InterruptedException` 异常的方法
+
+此方法主要是利用线程在阻塞的情况下，调用 `Thread#interrupt()` 方法可以抛出 `InterruptedException` 异常；我们
+
+**开启线程的代码：**
+
+```
+thread = new Thread(new Runnable() {
+    @Override
+    public void run() {
+        try {
+            while (true) {
+                Thread.sleep(1);
+                Log.e(TAG, "startThread: ---------");
+            }
+        } catch (InterruptedException e) {
+            Log.e(TAG, "InterruptedException 线程停止 ");
+            e.printStackTrace();
+        }
+    }
+});
+thread.start();
+```
+
+**停止线程的代码：**
+
+```
+thread.interrupt();
+```
 
