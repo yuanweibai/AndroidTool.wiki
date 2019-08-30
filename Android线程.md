@@ -183,7 +183,7 @@ new Thread(new Runnable() {
 
 `HandlerThread` 是继承 `Thread` 的，在 `HandlerThread#run()` 初始化 `Looper` 的，且调用 `Looper.loop()` 方法开启队列查询；我们可以通过 `HandlerThread#getThreadHandler()` 方法获取 `Handler` 对象；通过 `HandlerThread#quit()` 获取 `HandlerThread#quitSafely()` 方法停止 `HandlerThread` 线程。
 
-`HandlerThread#quit()` 会移除所有的消息，**包括延迟消息和非延迟消息**，然后立即停止；但是 `HandlerThread#quitSafely()` 方法会移除**所有的延迟消息**，把非延迟消息执行完后，然后才停止线程；此两个方法一旦调用，将不在接受新的消息。
+`HandlerThread#quit()` 会移除所有的消息，**包括延迟消息和非延迟消息**，然后等待正在执行的消息执行完后，停止线程；但是 `HandlerThread#quitSafely()` 方法会移除**所有的延迟消息**，把非延迟消息执行完后，然后才停止线程；此两个方法一旦调用，将不在接受新的消息。
 
 线程的默认优先级是 `Process#THREAD_PRIORITY_DEFAULT`，与 `UI线程` 的优先级一样，因此可以考虑将线程优先级设置为 `Process#THREAD_PRIORITY_BACKGROUND`；可以通过 `HandlerThread` 的构造方法设置线程优先级。
 
@@ -289,12 +289,268 @@ private static Handler getMainHandler() {
 ```
 程序就可以利用此 `Handler` 来实现从子线程切换到主线程了。
 
-####4.3 
+####4.3 取消任务
+
+`AsyncTask` 提供了 `cancel()` 来取消正在运行的任务，但是此方法并不管用，`cancel(boolean mayInterruptIfRunning)` 方法代码如下：
+
+```
+ public final boolean cancel(boolean mayInterruptIfRunning) {
+     mCancelled.set(true);
+     return mFuture.cancel(mayInterruptIfRunning);
+ }
+
+```
+
+1. 设置 `mCancelled` 为 `true`，可以通过 `isCancelled()` 来获取，即如果可以的话（有一个循环逻辑），我们可以在 `doInBackground()` 方法中调用 `isCancelled()` 方法来检测此任务是否被取消，如果已取消，我们就可以跳出循环，终止任务了。
+2. 如果参数 `mayInterruptIfRunning` 为 `true`，则调用 `Thread#interrupt()` 方法，试图去停止一个线程，如果该线程被阻塞了，那就可以停止，如果正在运行，那就不管用。
+
+####4.4 AsyncTask 线程优先级
+
+`AsyncTask` 的线程优先级是 `Process.THREAD_PRIORITY_BACKGROUND` 
 
 
 ###四、停止线程的方式
 
-停止一个线程的最佳方法是让它执行完毕，没有办法确保立即停止一个正在运行的线程，但是你可以舍弃此线程的执行结果。
+停止一个线程的最佳方法是让它执行完毕，没有办法确保立即停止一个正在运行的线程，但是你可以舍弃此线程的执行结果。  
+
+1. 以 `Thread` 的方式开启的线程，如果 `run` 方法中有一个循环逻辑，那就可以在此循环中加入检测逻辑，可以用 `Thread#isInterrupted()` 或者 `Thread.interrupted()` 方法来判断此线程是否已中断，外部可以调用 `Thread#interrupt()` 方法使得中断标示位为 `true`，当下次循环的时候，发现 `isInterrupted()` 为 `true`，就可以跳出循坏，终止线程了。如果线程正在阻塞，那调用 `interrupt()` 方法就会立即停止线程，并抛出 `InterruptedException` 异常。
+
+2. `HandlerThread` 可以调用 `quit()` 和 `quitSafely()` 来停止线程。
+3. `IntentService` 当消息队列中没有消息了，就会自动停止线程，并销毁 `Service`。
+4. 
+
+####1. Object#wait()、notify()、notifyAll()
+
+```
+public class Main {
+
+    public static void main(String[] args) {
+        final Object lock = new Object();
+
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                System.out.println("thread A is waiting to get lock");
+                synchronized (lock) {
+                    try {
+                        System.out.println("thread A get lock");
+                        TimeUnit.SECONDS.sleep(1);
+                        System.out.println("thread A do wait method");
+                        lock.wait();
+                        System.out.println("thread A wait end");
+                    } catch (InterruptedException e) {
+                        e.printStackTrace();
+                    }
+                }
+            }
+        }).start();
+
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                System.out.println("thread B is waiting to get lock");
+                synchronized (lock) {
+                    System.out.println("thread B get lock");
+                    try {
+                        TimeUnit.SECONDS.sleep(5);
+                        lock.notify();
+                        System.out.println("thread B do notify method");
+                        Thread.sleep(3000);
+                    } catch (InterruptedException e) {
+                        e.printStackTrace();
+                    }
+
+                    System.out.println("thread B end");
+                }
+            }
+        }).start();
+    }
+}
+```
+
+如上代码，先定义了一个 `final` 修饰的 `Object` 对象 `lock`，**`lock` 对象维护了一个线程等待列表，只要调用 `lock.wait()`，就会把当前线程挂起且释放锁，并放到此线程等待列表中；**开启了两个线程来测试，结果如下：
+
+```
+thread A is waiting to get lock
+thread A get lock
+thread B is waiting to get lock
+thread A do wait method
+thread B get lock
+thread B do notify method
+thread B end
+thread A wait end
+```
+
+由于 `thread A` 先调用了 `start()`，所以一般情况下`thread A` 先获得了锁，开始执行，紧接着 `thread B` 也开始运行了，发现 `lock` 对象上锁了，需要等待，那就只好等了，此时 `thread A` 不想执行了，调用了 `lock.wait()` 方法，把 `thread A` 线程挂起，放到对象 `lock` 的线程等待列表中，且释放锁，这时 `thread B` 发现 `lock` 对象的锁被释放了，赶快抢过来，自己锁上，此后 `thread B` 获得了 `lock` 对象的锁，开始运行，**某一时刻 `thread B` 线程中调用了 `lock.notify()` 方法，此时会随机唤醒 `lock` 对象的线程等待列表中的任一线程，但是必须要等到 `thread B` 线程执行完了，被唤醒的线程才开始继续执行；**由于此时列表中就只有一个 `thread A` 线程，所以 `thread A` 被唤醒，在 `thread B` 执行完之后，`thread A` 再开始继续执行。
+
+
+**总结：**
+
+1. `lock.wait()` 方法就是让当前线程挂起，放入到对象 `lock` 的线程等待列表中，并释放锁；
+2. `lock.wait(long mills)` 方法就是让当前线程挂起 `mills` 毫秒，放入到对象 `lock` 的线程等待列表中，并释放锁；在 `mills` 毫秒之内如果调用了 `lock.notify()` 方法，此线程就有可能被唤醒（调用`notifyAll()` 方法肯定能唤醒此线程），并有可能执行（获得锁），如果没有调用 `notify()` 或者 `notifyAll()` 方法，就在 `mills` 毫秒后自动唤醒，并有可能执行(获得锁)；
+3. `lock.notify()` 方法是随机唤醒对象 `lock` 的线程等待列表中的任一线程，并从列表中移除，但是必须等到当前线程执行完，被唤醒的线程才能开始继续执行，即从 `lock.wait()` 的下一行开始执行；
+4. `lock.notifyAll()` 唤醒对象 `lock` 的线程等待列表中的所有线程，但是能不能得到 `lock` 对象的锁，就看运气了，先得到锁的线程先执行，其余的线程等待，直到获得锁。
+5. `wait()`、`notify()`、`notifyAll()` 这三个方法必须在**同步代码块（synchronized）**中调用，且必须是**对象锁**，如：`synchronized(lock){......}`；否则会抛出 `java.lang.IllegalMonitorStateException: object not locked by thread before wait()`。
+
+**在线程等待列表中的线程（调用wait()方法的线程），被唤醒的方式一般有如下三种：**
+
+1. 调用 `notify()` 或者 `notifyAll()` 方法；
+2. 线程被中断，即调用 `Thread#interrupt()` 方法，就会抛出 `InterruptedException` 异常；
+3. 超时，即调用的 `wait(long mills)` 方法，超过了指定的阻塞时间。
+
+####2. Thread 类提供的方法
+
+####2.1 Thread.currentThread()
+
+此方法是一个静态方法，获取当前线程，返回一个 `Thread` 对象；
+
+####2.2 Thread.yield()
+
+此方法也是一个静态方法，使当前线程从**运行状态变成可执行状态**；
+
+`CPU` 会从众多的可执行状态的线程中去选择执行哪一个线程，只是每个线程被选中的概率不同而已。
+
+`yield()` 的含义是让当前线程从运行状态变成可执行状态，然后 `CPU` 从这些可执行状态的线程中选一个线程去执行，当前线程有可能被选中，也有可能没有选中。
+
+####2.3 Thread.sleep(long mills)
+
+此方法也是一个静态方法，让当前线程阻塞 `mills` 毫秒。
+
+####2.4 Thread#join()
+
+此方法是非静态方法，**当前线程等待该线程运行完之后在开始运行；**
+
+```
+Thread thread = new Thread(new Runnable() {
+    @Override
+    public void run() {
+        for (int i = 0; i < 40; i++) {
+            try {
+                Thread.sleep(100);
+                Log.e(TAG, "子线程。。。。。");
+            } catch (InterruptedException e) {
+                e.printStackTrace();
+            }
+        }
+    }
+});
+thread.start();
+try {
+    thread.join();
+    Log.e(TAG, "主线程。。。。。");
+} catch (InterruptedException e) {
+    e.printStackTrace();
+}
+```
+上述代码运行在主线程中，输出结果如下：
+
+```
+......
+E/ThreadActivity: 子线程。。。。。
+E/ThreadActivity: 子线程。。。。。
+E/ThreadActivity: 子线程。。。。。
+E/ThreadActivity: 子线程。。。。。
+E/ThreadActivity: 子线程。。。。。
+E/ThreadActivity: 主线程。。。。。
+
+```
+
+由此可以看出，在主线程中调用了 `thread.join()`，那主线程就等待 `thread` 线程运行完，然后主线程再开始运行。
+
+####2.5 Thread#interrupt()、Thread#isInterrupted()、Thread.interrupted()
+
+`interrupted()` 是静态方法，其余两个方法都是非静态方法；
+
+`interrupt()` 有两层含义：
+
+1. 把中断标示位置为 `true`，中断标示位可以通过 `isInterrupted()` 或 `interrupted()` 方法获取；
+2. 中断正在阻塞的线程，并在中断的线程中抛出 `InterruptedException` 异常；
+
+**阻塞一个线程的方法：** 假如此线程的对象引用是 `thread`
+
+1. 在 `thread` 线程中调用 `Thread.sleep()`方法；
+2. 在 `thread` 线程中调用 `otherThread.join()`，那 `thread` 线程就会阻塞，等待 `otherThread` 线程运行完，如果此时在启动 `thread` 线程中调用 `thread.interrupt()` 方法，那只会停止 `thread` 线程，并不会停止 `otherThread` 线程；
+3. 利用 `Object#wait()` 方法，参考上述例子；
+4. 	`IO` 阻塞；
+
+`interrupted()` 方法是一个静态方法，**主要是测试当前线程是否已经中断，并清除中断标示位**。
+
+假如一个线程已经被中断，即调用 `interrupt()` 方法，第一次调用 `interrupted()` 方法时，返回 `true`，第二次调用时，就返回 `false`了，这是因为第一次调用 `interrupted()` 方法时，已经把标示位置为 `false` 了；直到下次调用 `interrupt()` 方法后，`interrupted()` 方法才返回的是 `true`。
+
+`isInterrupted()` 方法是一个非静态方法，**判断该线程是否被中断，不会清除标示位；**
+
+**中断的线程无法重新运行，每个 `Thread` 对象只能调一次 `start()`方法。**
+
+####2.6 Thread#start()
+
+此方法是一个非静态方法，代码如下：
+
+```
+public synchronized void start() {
+    
+    if (threadStatus != 0 || started)
+        throw new IllegalThreadStateException();
+     
+    group.add(this);
+    started = false;
+    try {
+        nativeCreate(this, stackSize, daemon);
+        started = true;
+    } finally {
+        .....
+    }
+}
+```
+
+可以看到一个标示位 `started`，线程一旦启动，就会将 `started` 置为 `true`，如果再次调用 `start()` 方法，就会抛出 `IllegalThreadStateException` 异常。
+
+**每个 `Thread` 对象只能调用一个 `start()` 方法。**
+
+####2.7 Thread#run()
+
+此方法是一个非静态方法，代码如下：
+
+```
+public void run() {
+    if (target != null) {
+        target.run();
+    }
+}
+```
+
+仅仅是在当前线程中运行了 `run()` 方法，并没有开启一个新的线程。
+
+####2.8 Thread#setPriority()
+
+设置线程优先级，不推荐使用此方法，可以使用 `Process.setThreadPriority(int priority)` 方法，具体请看上文。
+
+####2.9 Thread#setDaemon(boolen on) 、isDaemon()
+
+`Java` 提供了两种类型的线程，如下：
+
+1. 用户线程：`JVM` 在终止之前，会等待所有的用户线程执行完毕；
+2. 守护线程：唯一的作用就是为用户线程提供服务，`JVM` 终止的时候不会关心守护线程；
+
+`Thread` 提供了 `serDaemon()` 方法来设置该线程为守护线程，也可以通过 `isDaemon()` 方法来判断该线程是否是守护线程；
+
+`Thread` 默认是用户线程；
+
+常见的守护线程**如垃圾回收线程**；
+
+当所有的用户线程执行完毕，`JVM` 就会终止；因此创建守护线程需要注意，因为守护线程可能执行到一半，`JVM` 就终止了，因为此时所有的用户线程已执行完毕。
+
+####2.10 Therad#stop()
+
+此方法用作停止线程，但是此方法已经被废弃了，因为 `stop` 方法不安全。
+
+
+
+
+
+###五、线程同步（锁机制）
+
+
+
 
 线程停止对程序来说很重要，否则很容易造成内存泄漏。以下介绍两种可行的停止线程的方式。
 
