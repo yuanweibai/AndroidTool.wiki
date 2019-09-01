@@ -6,11 +6,9 @@
 
 [参考-3](https://juejin.im/entry/593109e72f301e005830cd76)
 
-1. Runnbale/Callable/Future/FutureTask等等
-2. 四种线程池以及自定义线程池
-3. 扩展线程：AsyncTask、HandlerThread、IntentService
+
 4. ThreadLocal
-5. 线程的生命周期直接被进程所影响，进程死、线程死
+
 6. 每一个新启的线程会至少消耗64KB的内存
 7. AsyncTask 的execute() 方法是串行执行任务的，executeOnExecutor()方法是并行执行的，cancel() 方法有可能会失败，需要检测其返回值来判断是否取消成功。
 8. AsyncTask 有隐式的持有外部类对象的引用，有可能造成内存泄漏
@@ -24,6 +22,9 @@
 
 线程是 `Android` 中最小的调度单位，每个进程都会有一个主线程和若干个子线程，主线程主要用于更新UI等任务，子线程是为了不让主线程阻塞，从而去执行一些耗时的任务。
 
+线程的生命周期直接被进程所影响，进程死、线程死。
+
+每个新起的线程会至少消耗64KB的内存。
 
 ###二、线程调度
 
@@ -771,10 +772,13 @@ public void run() {
 
 ####3. Condition#await()、signal()
 
+?????
 
 
 
 ###六、线程同步（锁机制）
+
+###七、线程对内存的影响
 
 
 
