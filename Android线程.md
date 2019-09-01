@@ -4,6 +4,8 @@
 
 [参考-2](https://www.jianshu.com/p/5f99f0e51118)
 
+[参考-3](https://juejin.im/entry/593109e72f301e005830cd76)
+
 1. Runnbale/Callable/Future/FutureTask等等
 2. 四种线程池以及自定义线程池
 3. 扩展线程：AsyncTask、HandlerThread、IntentService
@@ -117,8 +119,13 @@
 
 ###三、线程关键字
 
+####1. volatile
 
-###三、启动线程的方式
+####2. ThreadLocal
+
+####3. AtomicBoolean、AtomicInteger等原子类型的基本数据类型
+
+###四、启动线程的方式
 
 ####1、new Thread 方式
 
@@ -306,10 +313,229 @@ private static Handler getMainHandler() {
 
 ####4.4 AsyncTask 线程优先级
 
-`AsyncTask` 的线程优先级是 `Process.THREAD_PRIORITY_BACKGROUND` 
+`AsyncTask` 的线程优先级是 `Process.THREAD_PRIORITY_BACKGROUND`，优先级比较 `UI 线程` 的低，其不能更改此优先级。
 
+####5. 线程池（ThreadPoolExecutor）
 
-###四、停止线程的方式
+线程池的作用：
+
+1. 复用线程池中的线程，避免频繁地创建和销毁线程带来的性能消耗；
+2. 有效控制线程的最大并发数量，防止线程过大导致抢占资源造成系统阻塞；
+3. 可以对线程做一些统一的管理。
+
+`ThreadPoolExecutor` 类是对线程池的具体实现，它实现了 `ExecutorService` 接口，`ExecutorService` 也继承了 `Executor` 接口；
+
+`ThreadPoolExecutor` 是通过构造方法来配置线程池的参数，有多个构造函数，以其中一个为例，代码如下：
+
+```
+public ThreadPoolExecutor(int corePoolSize,
+                          int maximumPoolSize,
+                          long keepAliveTime,
+                          TimeUnit unit,
+                          BlockingQueue<Runnable> workQueue,
+                          ThreadFactory threadFactory,
+                          RejectedExecutionHandler handler) {
+    if (corePoolSize < 0 ||
+        maximumPoolSize <= 0 ||
+        maximumPoolSize < corePoolSize ||
+        keepAliveTime < 0)
+        throw new IllegalArgumentException();
+    if (workQueue == null || threadFactory == null || handler == null)
+        throw new NullPointerException();
+    this.acc = System.getSecurityManager() == null ?
+            null :
+            AccessController.getContext();
+    this.corePoolSize = corePoolSize;
+    this.maximumPoolSize = maximumPoolSize;
+    this.workQueue = workQueue;
+    this.keepAliveTime = unit.toNanos(keepAliveTime);
+    this.threadFactory = threadFactory;
+    this.handler = handler;
+}
+```
+1. `corePoolSize`： 线程池核心线程的数量，不能小于零，即使线程池中没有任务，核心线程也会存活，这样就避免了创建和销毁线程所带来的性能消耗，且非核心线程空闲时也会存活一段时间（`keepAliveTime`），也避免了创建和销毁线程所带来的性能消耗。
+2. `maximumPoolSize`: 线程池中的最大线程数，必须大于零且必须大于等于 `corePoolSize`，否则抛出 `IllegalArgumentException` 异常；此数量包括核心线程与非核心线程，非核心线程空闲时会存活一段时间（`keepAliveTime`），不会一直存活；
+3. `keepAliveTime`: 指线程空闲时存活的最长时间，不能小于零，**等于零，就代表任务执行完立马销毁；**非核心线程空闲的时间超过 `keepAliveTime` 就会被销毁；**当调用 `ThreadPoolExecutor#allowCoreThreadTimeOut(true)`后，核心线程空闲时也就有了最长存活时间，即核心线程空闲的时间超过 `keepAliveTime` 就会被销毁，此时 `keepAliveTime` 不能等于零，否则就会抛出异常。**
+4. `unit`: 超时时间的单位，如 `TimeUnit.SECONDS`；
+5. `workQueue`: 线程池中的任务队列，我们提交的任务（没有执行的）都在这个队列中；
+6. `threadfactory`: 用于创建线程的，可以自定义线程 `name`；`ThreadPoolExecutor` 也有默认的 `ThreadFactory`，可以通过 `Executors.defaultThreadFactory()` 获取；
+7. `handler`: 当任务队列（`workQueue`）已满，且线程池中线程的数量达到上限（`maximumPoolSize`），那此时如果再来任务，就会被线程池拒绝执行，则会通过 `RejectExecutionhandler#rejectedExecution()` 去处理，如：你可以抛出异常；`ThreadPoolExecutor` 中默认的 `RejectedExecutionHandler` 就是通过抛出异常来处理拒绝的任务，此时应用由于崩溃而停止。
+
+**线程池主要 `api`:**
+
+1. `execute(Runnable command)`: 执行任务的方法，无返回值，
+2. `submit(Runnable task)`: 执行任务，可以得到一个 `Future` 类型的返回值，通过此对象可以尝试取消任务，也可以通过 `Future#get()` 方法得到任务执行结果。
+3. `shutDown()`: 停止接收外部的任务，执行完队列中以及正在执行的任务，然后才停止；
+4. `shutDownNow()`: 停止接收外部的任务，忽略队列中的任务，并尝试中断正在执行的任务（有可能），中断了的话，就结束了，未中断则等正在执行的任务执行完，就结束了。
+
+---
+
+**任务队列 `workQueue`：**
+
+该任务队列是一个阻塞队列，必须实现 `BlockingQueue` 接口；
+
+任务队列是存放已提交但还未执行的任务；只有当线程池中核心线程的数量达到上限时，才会把提交的任务存放到任务队列中。
+
+此队列是可以设置一个上限的，即最大存储量，当任务队列已满且线程池中的线程数量已达到最大数量（`maximumPoolSize`），那此时再提交的任务就会拒绝，同时交给 `RejectedExecutionHandler` 去处理。
+
+如果此队列不设置上限，那此队列就不会存满，那就不会去创建非核心线程，也不会拒绝任务。
+
+----
+
+**常见的阻塞队列：**
+
+阻塞队列都必须实现 `BlockingQueue` 接口；
+
+#####1. `LinkedBlockingDeque`
+
+基于链表的阻塞队列。
+
+#####2. `ArrayBlockingQueue`:
+
+基于数组的有界阻塞队列。
+
+#####3. `SynchronousQueue`: 
+
+`SynchronousQueue` 是一个没有数据存储空间的阻塞队列，从而也没有容量的概念了，它维护的是一组线程，如果一个生产者线程对其执行了插入操作 `put`，则必须等待消费者的线程来执行移除操作 `take`，否则就会一直阻塞；即 `SynchronousQueue` 的 `put` 和 `take` 一一对应，如果发生 `put`，就必须等待 `take` 之后，才能第二次 `put`。
+
+**核心 `api`:**
+
+```
+take() & put() // 这是阻塞的，会阻塞线程
+poll() & offer() // 这是非阻塞的，当操作不成功的时候，会返回boolean
+```
+
+**特点：**
+
+1. 无数据存储空间，从而也没有容量的概念，它维护的是一组线程；
+2. `SynchronousQueue` 的 `put` 和 `take` 一一对应，如果发生 `put`，`put` 线程就会阻塞，必须等待 `take` 之后，才能再次 `put`；
+3. 采用无锁算法（`cas & spin`），性能更好；
+
+**应用：**
+
+线程池 `CachedThreadPool` 就应用了此阻塞队列，此线程池用的是 `poll() & offer()`组合，如果发现 `offer()` 没有成功，就会去创建线程，再去执行任务。
+
+----
+
+**核心线程的创建：**
+
+核心线程只有在用到的情况下，才去创建，即如果需要创建的线程数量是3，核心线程的数量是5，那此时线程池中就有3个线程。核心线程默认是一旦创建，就不会销毁，直到程序被销毁；如果调用了`ThreadPoolExecutor#allowCoreThreadTimeOut(true)`，则核心线程空闲时间超过 `keepAliveTime` 就会被销毁。
+
+----
+
+**什么情况下会创建非核心线程：**
+
+创建非核心线程得同时满足以下三个条件：
+
+1. 线程池中的最大线程数大于核心线程数，即 `maximumPoolSize > corePoolSize`
+2. 核心线程不够用，即核心线程的数量达到上限 `corePoolSize`；
+2. 线程池中的任务队列已满，即 `workQueue` 已存满；
+
+只要同时达到以上三个条件，就会去创建非核心线程。
+
+---
+
+**什么情况下拒绝任务：**
+
+线程池同时达到如下两个条件就会拒绝任务：
+
+1. 任务队列已满；
+2. 线程池中的线程数量达到最大线程数（`maximumPoolSize`)；
+
+只要同时达到以上两个条件，线程池就会拒绝任务，且同时交给 `RejectedExecutionHandler` 去处理。
+
+---
+
+**当核心线程数为零的情况：**
+
+如果任务队列能够存储所有任务，则只会创建一个非核心线程按队列顺序执行任务；
+
+如果任务队列存满了，则就会创建 `x` 个非核心线程去执行任务，**`x = 当前任务总数 - 队列总存储量`**，且 `x` 不能超过线程池最大线程数，如果超过，则交由 `RejectedExecutionHandler` 来处理。
+
+`SynchronousQueue` 队列是没有数据存储空间的，可以理解为来一个就必须处理一个，因此只要是 `SynchronousQueue` 队列，来一个任务就必须执行，如果有空闲线程就立即执行，如果没有，就创建新的线程去执行。
+
+---
+
+**`ThreadFactory` 的最佳实现：**
+
+```
+public class NamedThreadFactory implements ThreadFactory {
+    private final ThreadFactory mDefaultThreadFactory;
+    private final String mBaseName;
+    private final AtomicInteger mCount = new AtomicInteger(0);
+
+    public NamedThreadFactory(final String baseName) {
+        mDefaultThreadFactory = Executors.defaultThreadFactory();
+        mBaseName = baseName;
+    }
+
+    @Override
+    public Thread newThread(final Runnable runnable) {
+        final Thread thread = mDefaultThreadFactory.newThread(runnable);
+        thread.setName(mBaseName + "-" + mCount.getAndIncrement());
+        return thread;
+    }
+}
+```
+此类利用 `Executors.defaultThreadFactory()` 来创建线程，只是重新修改了下线程的名字。
+
+---
+
+####1. 线程池的分类
+
+`Android` 帮我们实现了四种线程池；方便我们直接使用。
+
+####1.1 FixedThreadPool
+
+通过 `Executors.newFixedThreadPool(int nThreads)` 方法创建；
+
+**特点：**
+
+1. 核心线程数量与线程池最大线程数量都是 `nThreads`，因此没有非核心线程；
+2. 任务队列没有上限，使用 `LinkedBlockingQueue` 队列；
+3. 核心线程一旦创建，就不会销毁，即没有空闲时超时机制。
+
+####1.2 CachedThreadPool
+
+通过 `Executors.newCachedThreadPool()` 方法创建；
+
+**特点：**
+
+1. 无核心线程，都是非核心线程，且可以创建无限多的非核心线程；
+2. 这些非核心线程空闲时的存活时长为 `60秒`；
+3. 使用 `SynchronousQueue` 队列，因此来一个任务，就会执行此任务，如果没有空闲线程，就会创建新的线程去执行。
+
+**备注：**
+
+`SynchronousQueue` 是实现 `CachedThreadPool` 线程池的关键。
+
+####1.3 ScheduledThreadPool
+
+通过 `Executors.newScheduledThreadPool(int corePoolSize)` 方法创建；
+
+**特点：**
+
+1. 核心线程数为 `corePoolSize`，总线程数无限大，且核心线程一旦创建，就不会销毁；
+2. 非核心线程的空闲存活时间为零，即一旦空闲，就会被销毁；
+3. 队列使用 `DelayedWorkQueue`，此队列就是专门为 `ScheduledThreadPool` 设计的，为了能够执行延迟任务；
+
+**独有的 `api`:**
+
+1. `schedule((Runnable command,long delay,TimeUnit unit)`: 执行延迟任务。
+2. ......
+
+####1.4 SingleThreadExecutor
+
+通过 `Executors.newSingleThreadExecutor()` 方法创建；
+
+**特点：**
+
+1. 只有一个核心线程，线程池最大线程数量也为1，因此整个线程池只有一个核心线程，且此核心线程一旦创建，就不会销毁；
+2. 队列使用 `LinkedBlockingQueue`，且容量无限；
+
+**由于此线程池只有一个线程，且队列容量无限，因此可以让任务按队列顺序执行，先到先执行，后到等着。**
+
+###五、停止线程的方式
 
 停止一个线程的最佳方法是让它执行完毕，没有办法确保立即停止一个正在运行的线程，但是你可以舍弃此线程的执行结果。  
 
@@ -317,7 +543,7 @@ private static Handler getMainHandler() {
 
 2. `HandlerThread` 可以调用 `quit()` 和 `quitSafely()` 来停止线程。
 3. `IntentService` 当消息队列中没有消息了，就会自动停止线程，并销毁 `Service`。
-4. 
+4. `AsyncTask` 的 `cancel()` 方法也不能正真的取消任务，只是设置了标示位，可以在 `doInBackground()` 方法中去判断；除此之外，如果传入的参数为 `true` ，则调用 `Thread#interrupt()` 方法试图取消任务，只有在阻塞中的任务才会被取消。
 
 ####1. Object#wait()、notify()、notifyAll()
 
@@ -543,11 +769,12 @@ public void run() {
 
 此方法用作停止线程，但是此方法已经被废弃了，因为 `stop` 方法不安全。
 
+####3. Condition#await()、signal()
 
 
 
 
-###五、线程同步（锁机制）
+###六、线程同步（锁机制）
 
 
 
