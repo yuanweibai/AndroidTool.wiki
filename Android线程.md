@@ -122,6 +122,10 @@
 
 ####1. volatile
 
+[参考](https://juejin.im/post/5a2b53b7f265da432a7b821c)
+
+
+
 ####2. ThreadLocal
 
 ####3. AtomicBoolean、AtomicInteger等原子类型的基本数据类型
@@ -766,7 +770,11 @@ public void run() {
 
 当所有的用户线程执行完毕，`JVM` 就会终止；因此创建守护线程需要注意，因为守护线程可能执行到一半，`JVM` 就终止了，因为此时所有的用户线程已执行完毕。
 
-####2.10 Therad#stop()
+####2.10 Thread.activeCount()
+
+此方法是一个静态方法，返回的是当前线程所在的线程组以及该线程组的子线程组中的活跃的线程数；
+
+####2.11 Therad#stop()
 
 此方法用作停止线程，但是此方法已经被废弃了，因为 `stop` 方法不安全。
 
