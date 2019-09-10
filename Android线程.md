@@ -326,7 +326,99 @@ public class Main {
 
 ####2. ThreadLocal
 
+`ThreadLocal` 是一个线程内部的数据存储类，即在 `A` 线程存储的数据，只有在 `A` 线程中才能获取到该数据。
+
+`ThreadLocal` 是一个泛型类。
+
+一般来说，当某些数据以线程为作用域且不同的线程具有不同的数据副本时，就可以考虑采用 `ThreadLocal`，如：
+
+>在 `Looper` 就有个 `ThreadLocal` 对象，此对象是一个静态变量，此对象用于保存 `Looper` 对象，而每个线程都有各自的 `Looper` 对象。
+
+####2.1 基本用法
+
+**创建：** 一般为静态变量，方便在各个线程中调用，否则还得把此 `ThreadLocal` 对象传入各个线程。
+
+```
+public static final ThreadLocal<Looper> sThreadLocal = new ThreadLocal<Looper>();
+```
+
+**存储：**
+
+```
+sThreadLocal.set(new Looper(true));
+```
+
+**获取：**
+
+```
+sThreadLocal.get();
+```
+
+####2.2 原理分析
+
+**set()方法：**
+
+```
+  public void set(T value) {
+        Thread t = Thread.currentThread();
+        ThreadLocalMap map = getMap(t);
+        if (map != null)
+            map.set(this, value);
+        else
+            createMap(t, value);
+    }
+```
+
+可以看出先获取当前线程的对象 `Thread`，然后通过 `Thread` 对象获取到一个 `ThreadLocalMap` 对象，然后把数据存放在此 `ThreadLocalMap` 对象中，每个 `Thread` 对象都会有一个 `ThreadLocalMap` 对象。
+
+`ThreadLocalMap` 对象是 `ThreadLocal` 类中的一个静态内部类，它有一个 `Entry[]` 数组，`Entry` 的定义如下：
+
+```
+static class Entry extends WeakReference<ThreadLocal<?>> {
+    /** The value associated with this ThreadLocal. */
+    Object value;
+    Entry(ThreadLocal<?> k, Object v) {
+        super(k);
+        value = v;
+    }
+}
+```
+`Entry` 是一个弱引用类，它保存了 `ThreadLocal` 对象以及要保存的数据；
+
+在调用 `ThreadLocalMap#set()` 方法时，会遍历一遍 `Entry[]` 数组，如果此 `ThreadLocal` 对象存过了，那只修改 `value` 值就可以了，否则就创建一个 `Entry` 对象，并保存起来。
+
+**get()方法：**
+
+```
+public T get() {
+    Thread t = Thread.currentThread();
+    ThreadLocalMap map = getMap(t);
+    if (map != null) {
+        ThreadLocalMap.Entry e = map.getEntry(this);
+        if (e != null) {
+            @SuppressWarnings("unchecked")
+            T result = (T)e.value;
+            return result;
+        }
+    }
+    return setInitialValue();
+}
+``` 
+
+同理，也是先获取到当前线程的对象 `Thread`，然后通过此 `Thread` 对象，获取 `ThreadLocalMap` 对象，然后再通过 `ThreadLocalMap` 对象根据当前 `ThreadLocal` 对象获取 `Entry` 对象，如果获取到的 `Entry` 对象不为空，则返回其 `value` 值，如果为空，则代表没有保存过数据，就把默认值保存给此 `ThreadLocal` 对象，并返回默认值。
+
+我们也可以重写 `ThreadLocal#initialValue()` 方法，来返回我们想要的默认值。
+
+####2.3 总结
+
+`ThreadLocal` 是在线程内存取数据，每个线程都有自己独立的存储结构。
+
+`ThreadLocal` 的本质就是利用 `Thread` 的成员变量 `ThreadLocalMap` 来存储数据的；`ThreadLocalMap` 是定义在 `ThreadLocal` 中的一个静态内部类，其利用一个 `Entry[]` 数组来保存数据，`Entry` 是继承 `WeakReference<ThreadLocal<?>>` 的一个弱引用的静态内部类。
+
 ####3. AtomicBoolean、AtomicInteger等原子类型的基本数据类型
+
+这些基本数据类型的原子类主要是利用 `volatile` 来保证可见性、有序性（禁止指令重排序），利用 `sun.misc.Unsafe` 来保证原子性，如 `AtomicInteger#getAndIncrement` 来代替 `i++` 等。
+
 
 ###四、启动线程的方式
 
