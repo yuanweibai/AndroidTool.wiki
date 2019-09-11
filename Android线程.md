@@ -1072,44 +1072,10 @@ public void run() {
 
 ?????
 
-
-
 ###六、线程同步（锁机制）
+
+
 
 ###七、线程对内存的影响
 
-
-
-
-线程停止对程序来说很重要，否则很容易造成内存泄漏。以下介绍两种可行的停止线程的方式。
-
-####1. 利用捕获 `InterruptedException` 异常的方法
-
-此方法主要是利用线程在阻塞的情况下，调用 `Thread#interrupt()` 方法可以抛出 `InterruptedException` 异常；我们
-
-**开启线程的代码：**
-
-```
-thread = new Thread(new Runnable() {
-    @Override
-    public void run() {
-        try {
-            while (true) {
-                Thread.sleep(1);
-                Log.e(TAG, "startThread: ---------");
-            }
-        } catch (InterruptedException e) {
-            Log.e(TAG, "InterruptedException 线程停止 ");
-            e.printStackTrace();
-        }
-    }
-});
-thread.start();
-```
-
-**停止线程的代码：**
-
-```
-thread.interrupt();
-```
 
