@@ -1074,6 +1074,316 @@ public void run() {
 
 ###六、线程同步（锁机制）
 
+锁机制是为了保证多线程编程中的**原子性**，保证一段代码一次性执行完。`Java` 提供了两种锁机制：
+
+1. `synchronized` 关键字
+2. `ReentrantLock` 类
+
+####6.1 synchronized 关键字
+
+`synchronized` 锁分为**对象锁**与**类锁**；
+
+####6.1.1 对象锁
+
+对象锁是作用于一个对象实例上的，用法如下：
+
+**修饰非静态方法：**
+
+```
+public synchronized void increaseMoney(int num) {
+    ......
+}
+```
+**修饰代码块：**
+
+```
+ public void increaseMoney(int num) {
+     ......
+     synchronized(this){ //this代表的该类的实例对象，即当前该类的实例对象；
+         ......                             
+     } 
+     ......                      
+ }
+```
+**使用场景：** 如果多个线程操作同一个实例对象时，那对于该对象中上了锁的方法或者代码块同时只能有一个线程去访问，其他**后来的线程**处于阻塞状态，直到锁被释放了；而普通方法或者代码块（没有锁的方法或者代码块）不受影响，可以同时被多个线程操作。
+
+**作用域：** 作用于该类的单个实例对象；
+
+####6.1.2 类锁
+
+类锁是用于该类的静态方法，或者`.class`；用法如下：
+
+**修饰静态方法：**
+
+```
+public synchronized static void increaseMoney(int num) {
+    ......
+}
+```
+
+**修饰代码块：**
+
+```
+public class Rango{
+
+    public void increaseMoney(int num) {
+         ......
+         synchronized(Rango.class){
+              ......                             
+         } 
+         ......                      
+     }
+}
+```
+**使用场景：** 如使用双检测的方式实现单例模式，会用到类锁；只有上了锁的方法或者代码块才会被锁住，其他方法可以被多个线程同时访问；
+
+**作用域：** 作用该类的所有实例对象，即如该类有多个实例对象，且被多个线程调用不同的实例对象，则其上了类锁的代码仍然会被锁住。
+
+####6.1.3 修饰代码块的好处
+
+如果一个方法中所有的代码都需要上锁，则可以修饰方法；但如果是只有一小部分代码需要上锁，那我们只需要给这部分代码上锁即可，那其他代码就不受锁的限制，可以被多个线程访问。
+
+####6.1.4 备注
+
+等待 `synchronized` 锁的线程是不能被 `interrupt` 的。
+
+####6.2 ReentrantLock 
+
+`ReentrantLock` 是一个类，用法简单，是基于 `AQS(AbstractQueuedSynchronizer)` 实现的。
+
+`ReentrantLock` 支持**可重入**、**可中断**、**公平锁**、**非公平锁**；
+
+####6.2.1 可重入
+
+可重入锁指的是可重复可递归调用的锁，在外层使用锁之后，在内层仍然可以使用锁，且不发生死锁（前提得是同一个对象或者 `class`）；`ReentrantLock` 和 `synchronized` 都是可重入锁；
+
+**可重入锁的最大作用就是避免死锁。**
+
+以`synchronized`为例，两个`synchronized` 方法嵌套调用，如下：
+
+```
+public class Main implements Runnable {
+
+    int i = 0;
+    public synchronized void increase() {
+        i++;
+        print();
+        System.out.println("end......");
+    }
+    public synchronized void print() {
+        i++;
+        System.out.println("i = " + i);
+    }
+    @Override
+    public void run() {
+        increase();
+    }
+
+    public static void main(String[] args) {
+
+        Main main = new Main();
+        main.run();
+    }
+}
+```
+**结果：**
+
+```
+i = 2
+end......
+```
+程序运行结束，且没有发生死锁，说明 `synchronized` 是可重入锁。
+
+以 `ReentrantLock` 为例，也是两个使用 `ReentrantLock` 的方法嵌套调用，如下：
+
+```
+public class Main implements Runnable {
+
+    private ReentrantLock lock = new ReentrantLock();
+    int i = 0;
+
+    public void increase() {
+        lock.lock();
+        try {
+            i++;
+            print();
+        } finally {
+            lock.unlock();
+        }
+        System.out.println("end......");
+    }
+
+    public void print() {
+        lock.lock();
+        try {
+            i++;
+            System.out.println("i = " + i);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    @Override
+    public void run() {
+        increase();
+    }
+
+    public static void main(String[] args) {
+        Main main = new Main();
+        main.run();
+    }
+}
+```
+
+**结果：**
+
+```
+i = 2
+end......
+```
+程序运行结束，且没有发生死锁，说明 `ReentrantLock` 是可重入锁。
+
+**可重入锁的应用：**
+
+1. 两个加锁的方法嵌套调用，如上述例子；
+2. 重写父类**上了锁**的方法，并调用父类的方法，如下：
+
+```
+public class Widget{
+    public synchronized void doSomething(){
+        ........
+    }
+}
+
+public class LoggingWidget extends Widget{
+    public synchronized void doSomething(){
+        super.doSomething();
+    }
+}
+```
+
+**不可重入锁**
+
+```
+public class UnReentrantLock {
+
+    private AtomicReference<Thread> owner = new AtomicReference<>();
+    public void lock() {
+        Thread current = Thread.currentThread();
+        for (; ; ) {
+            // 如果 owner.get() == null，则执行 owner.set(current)，并返回true，否则返回false;
+            if (owner.compareAndSet(null, current)) {
+                return;
+            }
+            System.out.println("lock.........");
+        }
+    }
+
+    public void unlock() {
+        Thread current = Thread.currentThread();
+        owner.compareAndSet(current, null);
+    }
+}
+
+public class Main implements Runnable {
+
+    private UnReentrantLock lock = new UnReentrantLock();
+    int i = 0;
+
+    public void increase() {
+        lock.lock();
+        try {
+            i++;
+            print();
+        } finally {
+            lock.unlock();
+        }
+
+        System.out.println("end......");
+    }
+
+    public void print() {
+        lock.lock();
+        try {
+            i++;
+            System.out.println("i = " + i);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    @Override
+    public void run() {
+        increase();
+    }
+
+    public static void main(String[] args) {
+        Main main = new Main();
+        main.run();
+    }
+}
+```
+`UnReentrantLock` 是自己定义的不可重入锁，**切记上述代码是运行在同一个线程中的，**上述代码执行结果如下：
+
+```
+......
+lock.........
+lock.........
+lock.........
+......
+```
+从结果看，当前线程一直在自旋，即发生了死锁。这是因为在 `print()` 方法中再次调用 `lock.lock()` 方法时，`owner.compareAndSet(null, current)` 一直返回的是 `false`，这是因为当第一次调用 `lock.lock()` 方法时，已经把 `owner` 的值设置为 `current` 了；因此 `for` 循环一直循环，没法终止，这就导致了死锁。**因此 `UnReentrantLock` 是不可重入锁。**
+
+**对上述不可重入锁 `UnReentrantLock` 进行简单的改进，即可变为可重入锁，如下：**
+
+```
+public class UnReentrantLock {
+
+    private AtomicReference<Thread> owner = new AtomicReference<>();
+    private int state = 0;
+
+    public void lock() {
+        Thread current = Thread.currentThread();
+        if (current == owner.get()) {
+            state++;
+            return;
+        }
+        for (; ; ) {
+            if (owner.compareAndSet(null, current)) {
+                return;
+            }
+            System.out.println("lock.........");
+        }
+    }
+
+    public void unlock() {
+        Thread current = Thread.currentThread();
+        if (current == owner.get()) {
+            if (state != 0) {
+                state--;
+            } else {
+                owner.compareAndSet(current, null);
+            }
+        }
+    }
+}
+```
+在每次执行 `lock` 操作时，判断当前锁的持有者是否是当前线程，如果是，则 `state` 加1，否则继续判断；`unlock()` 操作也是，得先去判断 `state` 变量是否为0； 这样就实现了**可重入锁。**
+
+**`ReentrantLock` 实现可重入锁的思路也是这样的，采用计数器。（可查看源码）**
+
+####6.2.2 可中断
+
+与 `synchronized` 不同，`ReentrantLock` 是可以中断的，`synchronized` 一旦尝试获取锁，就会
+
+**关键方法：**
+
+**上锁：** `lock()` 与 `lockInterruptibly()`
+此二者的区别在于当发生线程中断时，`lock()` 会中断当前线程，而 `lockInterruptible()` 会抛出 `InterruptedException` 异常，交给上层去处理。
+
+还有 `tryLock()` 与 `tryLock(long timeout, TimeUnit unit)` 也可以上锁，此二者跟 `lock()` 方法类似，但是此二者有返回值
+
+
 
 
 ###七、线程对内存的影响
