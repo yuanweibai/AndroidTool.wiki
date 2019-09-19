@@ -1151,11 +1151,13 @@ public class Rango{
 
 `ReentrantLock` 是一个类，用法简单，是基于 `AQS(AbstractQueuedSynchronizer)` 实现的。
 
-`ReentrantLock` 支持**可重入**、**可中断**、**公平锁**、**非公平锁**；
+`ReentrantLock` 支持**可重入**、**可中断**、**可超时**、**公平锁**、**非公平锁**；
 
 ####6.2.1 可重入
 
-可重入锁指的是可重复可递归调用的锁，在外层使用锁之后，在内层仍然可以使用锁，且不发生死锁（前提得是同一个对象或者 `class`）；`ReentrantLock` 和 `synchronized` 都是可重入锁；
+[参考](https://www.jianshu.com/p/155260c8af6c)
+
+可重入锁指的是在同一个线程中，可重复可递归调用的锁，在外层使用锁之后，在内层仍然可以使用锁，且不发生死锁（前提得是同一个对象或者 `class`）；`ReentrantLock` 和 `synchronized` 都是可重入锁；
 
 **可重入锁的最大作用就是避免死锁。**
 
@@ -1374,7 +1376,26 @@ public class UnReentrantLock {
 
 ####6.2.2 可中断
 
-与 `synchronized` 不同，`ReentrantLock` 是可以中断的，`synchronized` 一旦尝试获取锁，就会
+与 `synchronized` 不同，`ReentrantLock` 是可以中断的，`synchronized` 一旦尝试获取锁，就会一直等待，直到获取到锁。
+
+只有当使用 `ReentrantLock#lockInterruptibly()` 或者 `ReentrantLock#tryLock(long timeout,TimeUnit unit)` 方法时，且该线程 `threadA` 阻塞时，此时在其他线程中调用 `threadA.interrupt()` 方法，就可以中断 `threadA` 线程，同时抛出 `InterruptedException` 异常，我们捕获到异常就可以自己处理了。
+
+####6.2.3 可超时
+
+`ReentrantLock` 可以设置等待时间，即当发生阻塞时，最长等待多长时间。
+
+* `tryLock()`：立即返回结果，如果获得了锁，返回 `true`，否则就返回 `false`，不会等待，即不会阻塞；
+* `tryLock(long timeout,TimeUnit unit)`: 如果发生阻塞，则最长等待 `timeout` 这么长的时间，`unit` 是时间的单位，超时后还没有获得锁，就立即返回 `false`，超时之前获得锁成功后，返回 `true`，如果超时之前被中断了，就抛出 `InterruptedException` 异常，**即 `tryLock(...)` 方法时可中断的**。
+
+####6.2.4 公平锁
+
+
+
+ 
+
+
+
+
 
 **关键方法：**
 
