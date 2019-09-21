@@ -1,10 +1,16 @@
 ## Android 线程
 
-[参考-1](https://droidyue.com/blog/2015/09/05/android-process-and-thread-schedule-nice/)
+[剖析Android中进程与线程调度之nice](https://droidyue.com/blog/2015/09/05/android-process-and-thread-schedule-nice/)
 
-[参考-2](https://www.jianshu.com/p/5f99f0e51118)
+[正确的异步姿势](https://www.jianshu.com/p/5f99f0e51118)
 
-[参考-3](https://juejin.im/entry/593109e72f301e005830cd76)
+[Android线程与线程池](https://juejin.im/entry/593109e72f301e005830cd76)
+
+**目录：**
+
+1. 线程调度：优先级 `nice`与分组 `cgroups`
+
+
 
 
 4. ThreadLocal
@@ -24,7 +30,7 @@
 
 线程的生命周期直接被进程所影响，进程死、线程死。
 
-每个新起的线程会至少消耗64KB的内存。
+*每个新起的线程会至少消耗64KB的内存。*
 
 ###二、线程调度
 
@@ -107,12 +113,12 @@
     
 ####2、cgroups
 
-只有线程优先级不足以避免 `UI线程` 被卡的风险，当存在 `100` 个优先级低的线程和一个 `UI线程` 时，那此时这 `100` 个优先级低的线程获得 `CPU` 调用的机会和 `UI线程` 获得 `CPU` 调用的机会就差不多了，假如 `100` 个不够，还可以 `1000`、`10000` 个，总之是有办法让 `UI线程` 卡的。
+只更改线程优先级不足以避免 `UI线程` 被卡的风险，当存在 `100` 个优先级低的线程和一个 `UI线程` 时，那此时这 `100` 个优先级低的线程获得 `CPU` 调用的机会和 `UI线程` 获得 `CPU` 调用的机会就差不多了，假如 `100` 个不够，还可以 `1000`、`10000` 个，总之是有办法让 `UI线程` 卡的。
 
 `android` 系统为了解决上述问题，把线程进行分组，其中两个组非常重要，如下：
 
-1. `default group`: `UI线程` 就被分在这个组中，即线程优先级为 `Process#THREAD_PRIORITY_DEFAULT` 的线程被归为此组；
-2. `background group`: 线程优先级为 `Process#THREAD_PRIORITY_BACKGROUND` 的线程被归为此组；包括后台进程中的线程也会被归为此组，此时忽略该线程的优先级。
+1. `default group`: `UI线程` 就被分在这个组中，即线程优先级为 `Process.THREAD_PRIORITY_DEFAULT` 的线程被归为此组；
+2. `background group`: 线程优先级为 `Process.THREAD_PRIORITY_BACKGROUND` 的线程被归为此组；包括后台进程中的线程也会被归为此组，此时忽略该线程的优先级。
 
 当 `default group` 组中的线程工作时，`background group` 组中的线程获得 `CPU` 调用的机会只有 `5% ~ 10%`，从而保证了 `default group` 组中的线程能够获得足够的 `CPU` 调用时间，即保证了 `UI线程` 能够获得足够的 `CPU` 调用时间。
 
@@ -122,7 +128,7 @@
 
 ####1. volatile
 
-[参考](https://juejin.im/post/5a2b53b7f265da432a7b821c)
+[volatile关键字](https://juejin.im/post/5a2b53b7f265da432a7b821c)
 
 ####1.1 volatile 的特性
 
@@ -139,7 +145,7 @@
 
 `Java` 规定所有的变量都存在**主存**中，每个线程又包含了自己的工作内存，所有的线程操作都是以工作内存为主，操作前从主存中读取数据，操作后将数据同步到主存中。
 
-主存可以认为是堆内存，工作内存可以认为是栈内存。
+**主存可以认为是堆内存，工作内存可以认为是栈内存。**
 
 此内存模型因为工作内存的存在，会加快操作速度，但是也带来了问题，如下：
 
@@ -200,7 +206,7 @@ i = i + 1；
 * `j = i` 是先读取 `i` 的值，然后在赋值给 `j`，分两步走，所以这不是原子性操作；
 * `i++` 与 `i = i+1` 是等效的，先读取 `i` 的值，在加1，然后在赋值给 `i`，分三步走，所以也不是原子性操作。
 
-对于非原子性操作，我们可以通过 `synchronized` 与 `Lock` 锁的机制来保证原子性。
+对于非原子性操作，我们可以通过 `synchronized` 与 `ReentrantLock` 锁的机制来保证原子性。
 
 ####1.2.2 可见性（Visibility）
 
@@ -208,7 +214,7 @@ i = i + 1；
 
 `Java` 就是利用 `volatile` 来保证变量的可见性的；当一个变量被 `volatile` 修饰时，那么对它的修改会立刻刷新到主存中，并通知其他线程该变量刷新了，需要重新读取。
 
-可以通过 `synchronized` 或者 `Lock` 也可以保证可见性，但是锁的机制开销也大，`volatile` 相对来说，开销较小。
+可以通过 `synchronized` 或者 `ReentrantLock` 也可以保证可见性，但是锁的机制开销也大，`volatile` 相对来说，开销较小。
 
 ####1.2.3 有序性（Ordering）
 
@@ -306,7 +312,7 @@ public class Main {
 
 假如线程1先读了 `result` 的值，为10，此时被阻塞了，那线程2此时去读取 `result` 的值，也为10，因为线程1没有对 `result` 进行修改；那当两个线程执行完后，就是 `11`，而不是 `12`。
 
-要想保证原子性，我们可以用 `synchronized` 与 `Lock` 来保证，也可以使用并发包下的**原子类**，如：`AtomicInteger`。
+要想保证原子性，我们可以用 `synchronized` 与 `ReentrantLock` 来保证，也可以使用并发包下的**原子类**，如：`AtomicInteger`。
 
 ####1.4 volatile 底层的实现机制
 
@@ -371,7 +377,7 @@ sThreadLocal.get();
 
 可以看出先获取当前线程的对象 `Thread`，然后通过 `Thread` 对象获取到一个 `ThreadLocalMap` 对象，然后把数据存放在此 `ThreadLocalMap` 对象中，每个 `Thread` 对象都会有一个 `ThreadLocalMap` 对象。
 
-`ThreadLocalMap` 对象是 `ThreadLocal` 类中的一个静态内部类，它有一个 `Entry[]` 数组，`Entry` 的定义如下：
+`ThreadLocalMap` 对象是 `ThreadLocal` 类中的一个静态内部类；`ThreadLocalMap` 是类似于 `Map`，但不是 `Map`；它也有 `key` 与 `value`，`key` 就是 `ThreadLocal` 对象，`value` 就是需要保存的值；它内部有一个 `Entry[]` 数组，`Entry` 的定义如下：
 
 ```
 static class Entry extends WeakReference<ThreadLocal<?>> {
@@ -608,7 +614,7 @@ private static Handler getMainHandler() {
 
 ####4.4 AsyncTask 线程优先级
 
-`AsyncTask` 的线程优先级是 `Process.THREAD_PRIORITY_BACKGROUND`，优先级比较 `UI 线程` 的低，其不能更改此优先级。
+`AsyncTask` 的线程优先级是 `Process.THREAD_PRIORITY_BACKGROUND`，优先级比较 `UI 线程` 的低，且不能更改此优先级。
 
 ####5. 线程池（ThreadPoolExecutor）
 
@@ -697,7 +703,7 @@ public ThreadPoolExecutor(int corePoolSize,
 
 ```
 take() & put() // 这是阻塞的，会阻塞线程
-poll() & offer() // 这是非阻塞的，当操作不成功的时候，会返回boolean
+poll() & offer() // 这是非阻塞的，立即返回结果，当操作不成功的时候，会返回 false，否则返回 true
 ```
 
 **特点：**
@@ -1070,7 +1076,23 @@ public void run() {
 
 ####3. Condition#await()、signal()
 
-?????
+`Condition` 是一个接口，实现类是在 `AbstractQueuedSynchronizer` 类中的内部类 `ConditionObject`。
+
+一般都是通过 `ReentrantLock#newCondition()` 方法得到一个 `Condition` 的实例对象。
+
+`Condition#await()、signal()` 与 `Object#wait()、notify()` 的作用基本相似；
+
+`Condition` 是与 `ReentrantLock` 配合，而 `Object#wait()、notify()` 与 `synchronized` 配合；由于 `ReentrantLock` 加锁之后，需要手动 `unlock()` ，因此 `ReentrantLock` 不能与 `Object#wait()、notifiy()` 配合使用。
+
+在 `Condition` 的实现类 `ConditionObject` 中实现了一个队列的数据结构，用于保存挂起的线程，相关方法如下：
+
+1. `await()`: 如果当前线程已经被中断了，就立即抛出 `InterruptedException` 异常，否则，将当前线程挂起，加入队列中，并主动释放 `ReentrantLock` 锁；
+2. `awaitUninterruptibly()`: 跟 `await()` 方法唯一的区别就是不会检测当前线程是否被中断，即不会抛出异常；
+3. `awaitNanos(long nanosTimeout)`: 等待 `nanosTimeout` 纳秒后自动唤醒；
+4. `await(long time, TimeUnit unit)`: 等待 `time` 时间后自动唤醒；
+5. `awaitUntil(Date deadline)`: 一直等到 `deadline` 时间后，自动唤醒；
+6. `signal()`: 唤醒队首的线程；
+7. `singalAll()`: 唤醒队列中所有的线程；
 
 ###六、线程同步（锁机制）
 
@@ -1151,11 +1173,15 @@ public class Rango{
 
 `ReentrantLock` 是一个类，用法简单，是基于 `AQS(AbstractQueuedSynchronizer)` 实现的。
 
-`ReentrantLock` 支持**可重入**、**可中断**、**可超时**、**公平锁**、**非公平锁**；
+`ReentrantLock` 支持**可重入**、**可中断**、**可超时**、**公平锁与非公平锁**；
 
 ####6.2.1 可重入
 
-[参考](https://www.jianshu.com/p/155260c8af6c)
+[参考-1](https://www.jianshu.com/p/155260c8af6c)
+
+[参考-2](https://juejin.im/post/5ce91cedf265da1bca51b78a)
+
+[参考-3](https://blog.csdn.net/lsgqjh/article/details/63685058)
 
 可重入锁指的是在同一个线程中，可重复可递归调用的锁，在外层使用锁之后，在内层仍然可以使用锁，且不发生死锁（前提得是同一个对象或者 `class`）；`ReentrantLock` 和 `synchronized` 都是可重入锁；
 
@@ -1387,8 +1413,219 @@ public class UnReentrantLock {
 * `tryLock()`：立即返回结果，如果获得了锁，返回 `true`，否则就返回 `false`，不会等待，即不会阻塞；
 * `tryLock(long timeout,TimeUnit unit)`: 如果发生阻塞，则最长等待 `timeout` 这么长的时间，`unit` 是时间的单位，超时后还没有获得锁，就立即返回 `false`，超时之前获得锁成功后，返回 `true`，如果超时之前被中断了，就抛出 `InterruptedException` 异常，**即 `tryLock(...)` 方法时可中断的**。
 
-####6.2.4 公平锁
+####6.2.4 公平锁与非公平锁
 
+公平锁的概念就是先到先得，后来的排好队，依次获取锁；反之，就是非公平锁。
+
+`ReentrantLock` 是基于 `AbstractQueuedSynchronizer`（队列同步器） 实现的；在 `ReentrantLock` 中有一内部类 `Sync`，`Sync` 继承 `AbstractQueuedSynchronizer`，公平锁与非公平锁都对应一个内部类，且都继承 `Sync`，分别为 `FairSync` 与 `NonfairSync`。`ReentrantLock` 默认是创建一个非公平锁。
+
+**`AbstractQueuedSynchronizer#acquire()` 方法：**
+
+```
+public final void acquire(int arg) {
+    if (!tryAcquire(arg) &&
+        acquireQueued(addWaiter(Node.EXCLUSIVE), arg))
+        selfInterrupt();
+}
+```
+此方法做了两件事：
+
+1. 尝试获取锁，公平锁与非公平锁的`tryAcquire()` 方法是不同的；
+2. 如果获取锁失败就加入到队列中。
+
+公平锁与非公平锁的 `unlock()` 都是一样的，都是调用 `AbstractQueuedSynchronizer#release()` 方法：
+
+```
+ public final boolean release(int arg) {
+        if (tryRelease(arg)) {
+            Node h = head;
+            if (h != null && h.waitStatus != 0)
+                unparkSuccessor(h);
+            return true;
+        }
+        return false;
+    }
+```
+
+**公平锁与非公平锁的区别主要在于 `lock()` 方法。**
+
+####6.2.4.1 非公平锁的 lock() 方法
+
+```
+static final class NonfairSync extends Sync {
+    final void lock() {
+        // 本质就是给 state 变量赋值，内部是通过反射的机制获取到 state 变量的
+        // 此方法是判断 state 是否等于0，如果等于0，就赋值1，并返回 true；否则返回false
+        if (compareAndSetState(0, 1))
+            setExclusiveOwnerThread(Thread.currentThread());
+        else
+            acquire(1);
+    }
+    protected final boolean tryAcquire(int acquires) {
+        return nonfairTryAcquire(acquires);
+    }
+}
+```
+
+**`Sync#nonfairTryAcquire()` 方法：**
+
+```
+final boolean nonfairTryAcquire(int acquires) {
+    final Thread current = Thread.currentThread();
+    int c = getState();
+    if (c == 0) {
+        if (compareAndSetState(0, acquires)) {
+            setExclusiveOwnerThread(current);
+            return true;
+        }
+    }
+    else if (current == getExclusiveOwnerThread()) {
+        int nextc = c + acquires;
+        if (nextc < 0) // overflow
+            throw new Error("Maximum lock count exceeded");
+        setState(nextc);
+        return true;
+    }
+    return false;
+}
+```
+可以看到，在 `NonfairSync` 中重写了 `lock()` 方法与 `tryAcquire()` 方法；
+
+**`lock()` 方法的逻辑：**
+
+1. 判断锁是否被线程获取，没有，就立即获取锁，并保存当前线程，否则调用 `acquire(1)` 方法；
+2. `acquire()` 方法会先调用 `tryAcquire()` 方法，`tryAcquire()` 方法又调用了 `nofairTryAcquire()` 方法；
+3. `nofairTryAcquire()` 方法中首先判断 `state` 否是等于0，不等于0代表锁已经被线程获取了，如果等于0，就利用 `compareAndSetState()` 方法再次判断并赋值，如果锁没有被获取，就立即获取锁，并保存当前线程，并返回 `true`；如果 `state` 不等于0，就判断获取锁的线程是否是当前线程，是，则 `state` 加1（重入锁的实现机制），否则返回 `false`；
+4. 如果 `nonfairTryAcquire()` 返回 `false`，就代表该线程没有获取到锁，则需要加入等待队列，返回 `true`，就代表成功获取锁，不需要加入队列。
+
+####6.2.4.2 公平锁的 lock() 方法
+
+```
+static final class FairSync extends Sync {
+    private static final long serialVersionUID = -3000897897090466540L;
+    final void lock() {
+        acquire(1);
+    }
+    /**
+     * Fair version of tryAcquire.  Don't grant access unless
+     * recursive call or no waiters or is first.
+     */
+    protected final boolean tryAcquire(int acquires) {
+        final Thread current = Thread.currentThread();
+        int c = getState();
+        if (c == 0) {
+            if (!hasQueuedPredecessors() &&
+                compareAndSetState(0, acquires)) {
+                setExclusiveOwnerThread(current);
+                return true;
+            }
+        }
+        else if (current == getExclusiveOwnerThread()) {
+            int nextc = c + acquires;
+            if (nextc < 0)
+                throw new Error("Maximum lock count exceeded");
+            setState(nextc);
+            return true;
+        }
+        return false;
+    }
+}
+```
+
+**`AbstractQueuedSynchronizer#hasQueuedPredecessors()` 方法：**
+
+```
+public final boolean hasQueuedPredecessors() {
+
+    Node t = tail; // Read fields in reverse initialization order
+    Node h = head;
+    Node s;
+    return h != t &&
+        ((s = h.next) == null || s.thread != Thread.currentThread());
+}
+```
+
+**`lock()` 方法的逻辑：**
+
+1. 直接调用 `acquire()` 方法，`acquire()` 方法又会调用 `tryAcquire()` 方法；
+2. `FairSync` 重写了 `tryAcquire()` 方法，首先判断锁是否被线程获取了，即 `state` 是否等于0，如果等于0，代表没有还没有上锁，紧接着利用 `hasQueuedPredecessors()` 判断队列中是否有线程等待，如果已经有线程等待了，就返回 `false`，并加入队列；如果队列中没有线程等待，就利用 `compareAndSetState()` 方法再次判断并赋值，如果锁没有被获取，就立即获取锁，并保存当前线程，并返回 `true`；如果 `state` 不等于0，就判断获取锁的线程是否是当前线程，是，则 `state` 加1（重入锁的实现机制），并返回 `true`；否则返回 `false`；
+3. `tryAcquire()` 返回 `false`，就代表没有得到锁，需要添加到队列中，否则就代表已经得到锁了。
+
+
+**总结：**
+
+非公平锁的不公平主要体现在 `lock()` 的时候，新的线程 `lock()` 时，不管队列中是否有线程等待，都是尝试去获取锁，此时如果刚好锁被释放了，那新的线程就会得到锁，不会被加入到队列中，因此不公平；而公平锁就不一样，当新的线程 `lock()` 时，会先检查队列中是否已经有线程再等待了，如果有，就会加入到队尾等待，如果没有，才会去尝试获取锁。
+
+**公平锁不是绝对公平的：**
+
+在 `FairSync#tryAcquire()` 方法中，假如此时没有任何一个线程获得锁，且队列中也没有线程等待，线程 `A` 来了，一路畅通无阻，来到了 `tryAcquire()` 方法，执行到了 `hasQueuedPredecessors()` 方法，并执行完了此方法，返回 `false`，恰巧线程 `B` 此时也来了，且 `cpu` 时间片轮到了线程 `B`，由于此时线程 `A` 还没有获得锁，所以线程 `B` 一路畅通无阻，也来到了 `hasQueuedPredecessors()` 方法，也返回了 `false`，如果此时线程 `B` 继续执行，当执行完 `compareAndSetState()` 方法后，`state` 被置为1了，不等于0，那此时线程 `B` 得到锁了，同时 `cpu` 时间片轮转到了线程 `A`，线程 `A` 开始执行，发现 `compareAndSetState()` 方法返回 `false`，那只能加入队列等待了。
+
+明明是线程 `A` 先到，为何线程 `B` 先执行了呢，所以**公平锁不是绝对公平的。**
+
+####6.2.5 Condition的使用
+
+`ReentrantLock` 与 `Condition` 配合使用，就相当于 `synchronized` 与 `Object#wait()、nofify()` 一样，可以灵活控制线程。如下是一个生产者消费者的例子：
+
+```
+public class Product {
+    private static final int MAX = 10;
+    private volatile int count = 0;
+
+    private ReentrantLock lock = new ReentrantLock();
+    private Condition fullCondition = lock.newCondition();
+    private Condition emptyCondition = lock.newCondition();
+
+    public void put() {
+        lock.lock();
+        try {
+            if (count == MAX) {
+                System.out.println("生产： 我已经生产满了，你快点消费啊！！！");
+                fullCondition.await();
+            }
+            count++;
+            emptyCondition.signalAll();
+            System.out.println("生产：count = " + count);
+            Thread.sleep(2000);
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    public void take() {
+        lock.lock();
+        try {
+            if (count == 0) {
+                System.out.println("消费: 没有产品了，请快点生产，我等你！！！");
+                emptyCondition.await();
+            }
+            count--;
+            System.out.println("消费： count = " + count);
+            fullCondition.signalAll();
+            Thread.sleep(2000);
+        } catch (InterruptedException e) {
+            e.printStackTrace();
+        } finally {
+            lock.unlock();
+        }
+    }
+}
+```
+
+####6.3 synchronized 关键字与 ReentrantLock 对比
+
+**共同点：**
+
+1. 都是重入锁；
+
+**不同点：**
+
+1. `ReentrantLock` 有公平锁和非公平锁，而 `synchronized` 只有非公平锁；
+2. `ReentrantLock` 支持尝试获取锁（立即返回结果：`tryLock()`），而 `synchronized` 不支持；
+3. `ReentrantLock` 支持超时（`tryLock(long time,TimeUnit unit)`），而 `synchronized` 不支持；
+4. `ReentrantLock` 可相应中断（`lockInterruptibly()` 或者 `tryLock(long time,TimeUnit unit)`），而 `synchronized` 不支持；
+5. `ReentrantLock` 与 `Condition` 配合，而 `synchronized` 与 `Object#wait()、notify()` 配合；  
 
 
  
