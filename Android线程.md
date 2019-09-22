@@ -8,21 +8,13 @@
 
 **目录：**
 
-1. 线程调度：优先级 `nice`与分组 `cgroups`
-
-
-
-
-4. ThreadLocal
-
-6. 每一个新启的线程会至少消耗64KB的内存
-7. AsyncTask 的execute() 方法是串行执行任务的，executeOnExecutor()方法是并行执行的，cancel() 方法有可能会失败，需要检测其返回值来判断是否取消成功。
-8. AsyncTask 有隐式的持有外部类对象的引用，有可能造成内存泄漏
-9. AsyncTask 中的线程是Process.THREAD_PRIORITY_BACKGROUND的，对UI线程的影响较小。
-10. 一个程序启动至少包含几个线程：Binder线程、java的守护线程、垃圾回收线程
-11. SurfaceView 可以在子线程中更新UI
-12. 只要更新UI的动作发生在Activity#onResume()方法之前，就不会报错，即可以在onCreate()方法中新启一个线程更新UI，这是因为在 onResume()方法之前，系统不知道当前线程是主线程还是子线程。
-13. 线程的优先级应该和该线程期望完成的工作量相反，工作量越多，线程优先级越低。
+1. 线程调度：优先级 `nice`与分组 `cgroups`；
+2. 线程关键字 `volatile`，以及 `java` 并发过程中的三个特征：原子性、有序性、可见性；
+3. `ThreadLocal` 线程内部存储类，本质是通过当前线程 `Thread` 对象，获取到当前线程的 `ThreadLocalMap` 对象，数据就保存在这个对象中；
+4. 线程的启动方式：`Thread`、`FuntureTask与Callabe`、`HandlerThread`、`IntentService`、`AsyncTask` 还有线程池；
+5. 停止一个线程的最佳方法是让它执行完毕，没有办法确保立即停止一个正在运行的线程，但是你可以舍弃此线程的执行结果；
+6. `Object#wait()与notify()` 、`Thread#join()/yield()/activeCount()/sleep()/interrupt()`、`Condition#await()/signal()`等方法；
+7. 锁机制：`synchronized` 关键字，`ReentrantLock` 类；
 
 ###一、概述
 
@@ -1031,7 +1023,7 @@ public synchronized void start() {
 
 可以看到一个标示位 `started`，线程一旦启动，就会将 `started` 置为 `true`，如果再次调用 `start()` 方法，就会抛出 `IllegalThreadStateException` 异常。
 
-**每个 `Thread` 对象只能调用一个 `start()` 方法。**
+**每个 `Thread` 对象只能调用一次 `start()` 方法。**
 
 ####2.7 Thread#run()
 
@@ -1171,17 +1163,17 @@ public class Rango{
 
 ####6.2 ReentrantLock 
 
+[ReentrantLock的使用](https://www.jianshu.com/p/155260c8af6c)
+
+[ReentrantLock的实现原理](https://juejin.im/post/5ce91cedf265da1bca51b78a)
+
+[ReentrantLock公平锁与非公平锁](https://blog.csdn.net/lsgqjh/article/details/63685058)
+
 `ReentrantLock` 是一个类，用法简单，是基于 `AQS(AbstractQueuedSynchronizer)` 实现的。
 
 `ReentrantLock` 支持**可重入**、**可中断**、**可超时**、**公平锁与非公平锁**；
 
 ####6.2.1 可重入
-
-[参考-1](https://www.jianshu.com/p/155260c8af6c)
-
-[参考-2](https://juejin.im/post/5ce91cedf265da1bca51b78a)
-
-[参考-3](https://blog.csdn.net/lsgqjh/article/details/63685058)
 
 可重入锁指的是在同一个线程中，可重复可递归调用的锁，在外层使用锁之后，在内层仍然可以使用锁，且不发生死锁（前提得是同一个对象或者 `class`）；`ReentrantLock` 和 `synchronized` 都是可重入锁；
 
@@ -1627,23 +1619,11 @@ public class Product {
 4. `ReentrantLock` 可相应中断（`lockInterruptibly()` 或者 `tryLock(long time,TimeUnit unit)`），而 `synchronized` 不支持；
 5. `ReentrantLock` 与 `Condition` 配合，而 `synchronized` 与 `Object#wait()、notify()` 配合；  
 
+###七、备注
 
- 
-
-
-
-
-
-**关键方法：**
-
-**上锁：** `lock()` 与 `lockInterruptibly()`
-此二者的区别在于当发生线程中断时，`lock()` 会中断当前线程，而 `lockInterruptible()` 会抛出 `InterruptedException` 异常，交给上层去处理。
-
-还有 `tryLock()` 与 `tryLock(long timeout, TimeUnit unit)` 也可以上锁，此二者跟 `lock()` 方法类似，但是此二者有返回值
-
-
-
-
-###七、线程对内存的影响
+1. 一个程序启动至少包含几个线程：Binder线程、java的守护线程（垃圾回收线程）
+2. SurfaceView 可以在子线程中更新UI
+3. 只要更新UI的动作发生在Activity#onResume()方法之前，就不会报错，即可以在onCreate()方法中新启一个线程更新UI，这是因为在 onResume()方法之前，系统不知道当前线程是主线程还是子线程。
+4. 线程的优先级应该和该线程期望完成的工作量相反，工作量越多，线程优先级越低。
 
 
