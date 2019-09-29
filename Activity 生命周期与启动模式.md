@@ -13,6 +13,12 @@
 
 会调用当前 `Activity` 的 `onPause()` 和 `onStop()` 方法；
 
+**手机解锁成功：**
+
+会调用当前 `Activity` 的 `onRestart()` 、 `onStart()` 和 `onResume()` 方法；
+
+手机亮屏后，如果还没有解锁，是不会调用任何方法的。
+
 **点击手机返回键：**
 
 相当于在 `onAttachedToWindow()` 中调用 `finish()` 方法，会调用 `onPause()` 、`onStop()` 、`onDestroy()` 和 `onDetachedFromWindow()` 方法；
@@ -48,7 +54,7 @@
 
 ####3、只调用onPause()方法，不调用onStop()方法的时机：
                         
-当一个Activity：B的theme ＝"@android:style/Theme.Dialog”时，那在另一个Activity：A中启动Activity：B时，生命周期过程：
+当一个Activity：B的theme ＝"@android:style/Theme.Dialog”，或者该 `Activity` 的 `style` 中包含 `<item name="android:windowIsFloating">true</item>`时，那在另一个Activity：A中启动Activity：B时，生命周期过程：
 
 - 弹出Activity：B时：A.onPause() -> B.onCreate() -> B.onStart() -> B.onResume(); 
 - 退出Activity：B时：B.onPause() -> A.onResume() -> B.onStop() -> B.onDestroy();
