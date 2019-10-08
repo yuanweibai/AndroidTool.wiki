@@ -62,17 +62,17 @@
 
 **特殊情况：**
 
-前提条件：当 `startService()` 和 `bindService()` 方法都调用了，不管先后；
+前提条件：当 `startService()` 和 `bindService()` 方法都调用了，不管先后；`unbindService()` 和 `stopService()` 两个方法只调用一个，因此此 `service` 不会销毁，即不会走 `onDestroy()` 方法；
 
 分情况讨论：
 
 * 调用 `unbindService()` 方法，但是不调用 `stopService()` 方法:（`super.onUnbind()` 默认返回 `false`）
 
-   此时调用 `unbindService()` 方法解绑该服务，会调用 `onUnbind()` 方法，如果 `onUnbind()` 返回 `false`，此时 `service` 还活着，因为还没有调用 `stopService()` 方法；那然后此时在调用 `bindService()` 方法，绑定该 `service`，此时并不会调用 `bind()` 方法，且什么方法也不会调用；如果 `onUnbind()` 方法返回 `true`，就只会去调用 `onRebind()` 方法。
+   此时调用 `unbindService()` 方法解绑该服务，会调用 `onUnbind()` 方法，如果 `onUnbind()` 返回 `false`，那然后此时在调用 `bindService()` 方法，绑定该 `service`，此时并不会调用 `bind()` 方法，且什么方法也不会调用；如果 `onUnbind()` 方法返回 `true`，就只会去调用 `onRebind()` 方法。
    
 * 调用 `stopService()` 方法，但是不调用 `unbindService()` 方法:
 
-   此时调用 `stopService()` 方法，什么方法也不会调用，此时 `service` 还活着，因为还没有调用 `unbindService()` 方法；那然后此时在调用 `startService()` 方法，此时由于 `service` 还活着，直接调用 `onStartCommand()` 方法。
+   此时调用 `stopService()` 方法，什么方法也不会调用，那然后此时在调用 `startService()` 方法，此时由于 `service` 还活着，不会调用 `onCreate()` 方法，直接调用 `onStartCommand()` 方法。
    
 **基本原则：**
 
@@ -307,7 +307,7 @@ Android 8.0 及以上由于对后台 `service` 的限制，`IntentService` 已�
 
 ### 六、Android 漏洞
 
-####1. 在不改变 `service` 的级别的前提下，取消前台 `service` 的通知的方法
+####1. 在不改变 `service` 的级别的前提下，取消前台 `service` 通知的方法
 
 **`sdk<=23`：**
 
