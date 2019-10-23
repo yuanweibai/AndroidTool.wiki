@@ -166,6 +166,10 @@
 
   该 `service` 已经启动了，即调用了 `onStartCommand()` 方法，并返回 `START_STICKY`，那当该 `service` 被系统杀死后，过段时间，系统会尝试重新启动该 `service`，但是不会重新传递最后的 `intent` 对象，如果此时没有 `intent` 对象等待启动服务，系统就会传一个空的 `intent` 对象；
   
+  `service` 第一次被异常杀死后会在 **5秒** 内重启，第二次被杀死会在 **10秒** 内重启，第三次会在 **20秒** 内重启，一旦在短时间内 `service` 被杀死达到 **5次**，则系统不再拉起。
+  
+  进程被取得 `Root` 权限的管理工具或系统工具通过 `forestop` 停止掉，无法重启。
+  
   适用于无限期的工作，等待任务的到来，如音乐播放器的 `service`；
   
 * `START_STICKY_COMPATIBILITY`
@@ -207,6 +211,10 @@
 ####3.9 Service#startForeground(int id,Notification notifiation)
 
 开启一个通知栏，使该 `service` 变成前台 `service`，使当前进程变成前台进程。
+
+要注意的是 `android4.3` 之后 `Service#startForeground()` 会强制弹出通知栏，解决办法是再启动一个service和推送共用一个通知栏，然后stop这个service使得通知栏消失。
+
+`Android 7.1` 之后 `google` 修复这个`bug`，目前没有解决办法。
 
 * `sdk >= 26`: 8.0 以及 8.0 以上的机子
 
@@ -309,9 +317,7 @@ Android 8.0 及以上由于对后台 `service` 的限制，`IntentService` 已�
 
 ####1. 在不改变 `service` 的级别的前提下，取消前台 `service` 通知的方法
 
-**`sdk<=23`：**
-
-在利用前台 `service` 保活的时候，我们并不想让用户看到前台 `service` 的通知，所以在 `sdk<=23` 的时候，可以利用新起一个 `service`，在此 `service` 的 `onStartCommand()` 方法中创建一个相同 `notification_id` 的通知，然后在取消此通知，并销毁此 `service`，就可以取消保活 `service` 的通知，且此保活 `service` 仍然是前台 `service`。
+在利用前台 `service` 保活的时候，我们并不想让用户看到前台 `service` 的通知，可以利用新起一个 `service`，在此 `service` 的 `onStartCommand()` 方法中创建一个相同 `notification_id` 的通知，然后在取消此通知，并销毁此 `service`，就可以取消保活 `service` 的通知，且此保活 `service` 仍然是前台 `service`。
 
 关键代码如下：`FrontDeskService` 就是用于保活的 `service`
 
@@ -334,4 +340,4 @@ new Thread(new Runnable() {
 }).start();
 ```
 
-**在 `sdk>23` 的机子上是无法在不改变 `service` 级别的情况下取消该 `service` 的通知的。**
+**`Android 7.1` 之后 `google` 修复这个`bug`，目前没有解决办法。**
