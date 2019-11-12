@@ -1,6 +1,157 @@
-##Git
+## Git 实用功能
 
-### 一、Git 常用命令
+以 `Mac` 为例，首次使用 `git` 需要下载一个组件，在终端输入 `git` 回车，就会提示去下载组件，或者下载 `Xcode`，`Xcode` 太大，建议晚上下班后下载，可以先下载 `git` 组件。或者自己去[下载 `git-osx-installer`](https://code.google.com/archive/p/git-osx-installer/)，下载成功后，安装即可。
+
+###一、访问Git仓库的方式
+
+我们可以通过 `https` 或者 `ssh` 的方式来访问 `git` 仓库。
+
+####1.1 https 方式
+ 
+`https` 的方式是通过账户、密码的方式验证用户的，一般需要先在 `git` 仓库的网站设置密码，然后通过账户、秘密的方式访问 `git` 仓库。
+
+首次使用 `git` 时，需要配置一下账户邮箱和用户名，如下：
+
+```
+$ git config --global user.name "yuanwei.bai"
+$ git config --global user.email johndoe@example.com
+```
+
+这些配置信息保存在 `/Users/yuanwei.bai/.gitconfig` 文件中；之后只有在第一次使用 `git` 命令时，会要求输入 `git` 密码，其他时候不会要求输入 `git` 密码。
+
+如果不配置这些信息，就会导致之后每次使用 `git`	命令，都要求输入用户名和密码。
+
+####1.2 ssh 方式
+
+`ssh` 方式需要生成一个密钥，然后添加到 `git` 仓库对应的网址中。
+
+**生成密钥的方法：**
+
+```
+$ ssh-keygen -t rsa -b 4096 -C "your_email@example.com"
+```
+
+一路回车就可以了，最后在 `/Users/yuanwei.bai/.ssh` 文件夹中生成两个文件 `id_rsa` 和 `id_rsa.pub`；`id_rsa.pub` 就是我们的密钥，复制此文件中的**全部内容**到git网页中对应的位置；
+
+**复制 `id_rsa.pub` 中内容的方法：**
+
+1. 使用文本编辑器打开，`Control+C` 就可以了；
+2. 使用命令复制：`pbcopy < /Users/yuanwei.bai/.ssh/id_rsa.pub`；
+
+**备注：**
+
+1. 如果已经有 `ssh` 密钥了，就可以复用，一般不需要重新生成。
+2. 一般的 `git` 仓库网站都提供了生成 `ssh` 密钥的方法，如 [`github`](https://help.github.com/en/github/authenticating-to-github/connecting-to-github-with-ssh)
+
+**检验 `ssh` 已经能够正确连接的方法：**
+
+```
+$ ssh -T git@gitlab.com
+```
+
+`gitlab.com` 对应的是自己 `git` 仓库的域名，如：`git.infinigames.cn`。
+
+此过程中会让你确认是否要连接，此时你**必须按照提示输入 `yes` 或者 `no`**，然后再回车。
+
+####1.3 https 与 ssh 对比
+
+- `https` 简单，不需要生成密钥，而 `ssh` 需要生成密钥；
+- `ssh` 克隆大项目不会出现问题，而 `https` 克隆大项目时，往往出现内存不足而失败的情况。
+
+###二、Git 仓库迁移
+
+有时由于某些不可靠力，需要迁移 `git` 仓库，`git` 命令如下：
+
+```
+git clone --mirror <URL to my OLD repo location>
+cd <New directory where your OLD repo was cloned>
+git remote set-url origin <URL to my NEW repo location>
+git push -f origin
+```
+
+**步骤描述：**
+
+1. 通过 `--mirror` 字段把仓库的镜像克隆下来；
+2. 切换到项目的目录；
+3. 修改远端仓库的 `url`;
+4. 把镜像 `push` 到新的远端仓库，完成，所以的代码以及提交记录都会有。
+
+**例子：**
+
+```
+git clone --mirror http://git.ihandysoft.com/bingroup/Bin_ZmojiLite_Android.git
+cd Bin_ZmojiLite_Android.git
+git remote set-url origin https://git.infinigames.cn/060-group/bin_zmojilite_android.git
+git push -f origin
+```
+
+**备注：**
+
+当遇到仓库太大，使用 `https` 会发现 `push` 失败，此时使用 `ssh` 的方式重新走一遍就可以了。或者重新执行 `git remote set-url origin ...`，然后再 `git push -f origin` 就可以了。
+ 
+###三、子模块-submodule
+
+如果一个项目提供给多个其他项目用，此时这个项目可以作为其他项目的子模块，类似于一个 `module`，在目标项目中依赖此 `module` 就可以了；此 `module` 具有独立的 `git` 仓库。
+
+####3.1 添加一个 submodule
+
+```
+git submodule add <git 仓库 url> <submodule在该项目中的名字>
+```
+如：
+
+```
+git submodule add https://github.com/yuanweibai/GitTest.git LibGitTest
+```
+
+此命令执行过后，就会在当前目录下生成一个 `LibGitTest` 的文件夹存放 `GitTest` 项目；因此一般都会先在项目的根目录下创建一个 `libs` 的文件夹，用于存放所有的子模块，我们就可以先切换到 `libs` 的目录下，在添加子模块。
+
+首次克隆带有子模块的项目需要初始化以及更新子模块，命令如下：
+
+```
+// 首先切换到项目的根目录下
+
+$ git submodule init   //初始化
+$ git submodule update //更新子模块
+```
+
+####3.2 更换子模块的远程仓库地址
+
+1. 在 `.gitmodules` 文件中更改对应的子模块的 url;
+2. 然后切换到项目的根目录，使用 `git submodule sync` 来更新子模块的配置信息；主要是更新 `.git/config` 文件和 `.git/modules/` 中对应的子模块的信息；
+3. 删除原来的子模块源码及文件夹，重新 `init` 和 `update` 即可。
+
+####3.3 删除 submodule
+
+`git` 并没有提供相应的删除 `submodule` 的命令，只能自己想办法了。
+
+#####3.3.1 通过删除相应文件及配置信息来删除子模块
+
+1. 删除子模块目录及源码，即对应的整个文件夹；
+2. 删除项目根目录下 `.gitmodules` 文件中子模块相关条目，如果只有一个子模块，就可以把整个 `.gitmodules` 删掉；
+3. 删除项目根目录下 `.git/config` 文件中关于子模块信息，需要在 `Finder` 中打开；
+4. 删除项目根目录下 `.git/modules/*` 文件夹中的子模块目录，每个子模块对应一个目录，注意只删除对应的子模块目录即可，如果只有一个子模块，就可以删除整个 `.git/modules` 文件夹。
+
+**备注：**
+
+`.git` 目录只有在 `Finder` 中显示隐藏文件后，才能看到，在 `AndroidStudio` 中是看不到的。
+
+#####3.3.2 通过逆初始化的方式删除子模块（不靠谱）
+
+```
+# 逆初始化模块，其中{MOD_NAME}为模块目录，执行后可发现模块目录被清空
+git submodule deinit {MOD_NAME} 
+# 删除.gitmodules中记录的模块信息（--cached选项清除.git/modules中的缓存）
+git rm --cached {MOD_NAME} 
+```
+
+此方法并不靠谱，并不能把 `.git/modules` 文件夹中对应的子模块文件夹删掉，还有 `.gitmodules` 文件也删不掉。
+
+---------
+---------
+
+
+## Git 常用命令
 
 1. git clone 复制的地址
 2. git log     //查看git提交记录
