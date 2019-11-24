@@ -255,6 +255,7 @@ http://www.baidu.com/user/5554/shows?per_page=20&page_index=1
 - `Host`: 就是域名，如：`www.baidu.com`；
 - `Connection`: 表示传输层是否持久连接，即 `TCP` 是否持久连接，**`close`**----否，**`Keep-Alive`**----是，`http/1.1` 默认是要持久连接的；
 - `Accept-Encoding`: 告诉服务器客户端所支持的压缩方式，如：`gzip`，即告诉服务器客户端接受 `gzip` 的数据；`OkHttp` 会默认添加 `Accept-Encoding: gzip`，详情请看 `okhttp3.internal.http.BridgeInterceptor`；
+- `Content-Encoding`: 告诉客户端响应体数据的压缩方法，从而客户端需要做对应的解压缩处理。
 - `User-Agent`: 告诉服务器客户端用的是什么网络框架，或者其他信息，如：`User-Agent: okhttp/3.12.0`；
 - `Accept`: 告诉服务器客户端接收的响应体的数据类型，如：`application/json`；也可以不用写；
 - `Content-Length`: 用来描述请求体或者响应体的长度，字节为单位；
@@ -353,6 +354,19 @@ key1=val1&key2=val2
 块与块之间没有空行，就新起一行就可以了；但是最后一块的长度值必须是 **`0`**，数据为空，表示请求体或者响应体已结束。
 
 **没做过类似的需求，如断点下载、断点续传等。**
+
+####2.2.3 Accept-Encoding 和 Content-Encoding
+
+`Accept-Encoding` 是告诉服务器客户端所支持的数据压缩方式，`Content-Encoding` 是服务器告诉客户端响应体数据的压缩方式。
+
+**常见的压缩方式有 `gzip`。**
+
+如果没有主动添加 `Accept-Encoding`，`OkHttp` 会默认在请求头中添 `Accept-Encoding: gzip`；
+
+当客户端收到服务端的数据时，如果响应头中有 `Content-Encoding: gzip`，则需要解压缩才能看到响应体真实的数据，否则是乱码；常见的 `gzip` 解压缩方法有：
+
+- `okio` 提供的 `GzipSource` 和 `GzipSink`;
+- `Android` 自带的 `GZIPInputStream` 和 `GZIPOutputStream`
 
 ####2.3 请求报文
 
@@ -536,4 +550,60 @@ http://dev-colorphone-service.appcloudbox.net/user/UUAIMAVYVJJDC/reviewed_shows?
 
 ####3.3 DELETE 方法
 
+用来删除服务器上的资源文件。
+
+----
+----
+
+## 网络框架
+
+[参考](https://blog.csdn.net/itachi85/article/details/50982995)
+###一、网络请求 API
+
+`Android` 系统提供了三种网络请求的 `API`，如下：
+
+1. `HttpClient`: 已弃用；
+2. `HttpURLConnection`
+3. `Socket`
+
+####1.1 HttpClient
+
+在 `Android SDK` 中提供了 `HttpClient`，但是从 `Android 6.0` 版本开始，直接删除了 `HttpClient` 库，**大概是因为其庞大的 `API` 使人难以改进。**
+
+####1.2 HttpURLConnection
+
+在 `Android 2.2` 版本之前，`HttpURLConnection` 一直存在一些 `bug`，如： 对一个可读的 `InputStream` 调用 `close` 方法时，就有可能导致连接池失效等问题。
+
+但是目前都没有 `Android 2.2` 的机子了，所以不用担心上述问题。
+
+**获取 `HttpURLConnection` 对象:**
+
+```
+public static HttpURLConnection getHttpURLConnection(String url){
+   HttpURLConnection mHttpURLConnection=null;
+   try {
+       URL mUrl=new URL(url);
+       mHttpURLConnection=(HttpURLConnection)mUrl.openConnection();
+       //设置链接超时时间
+       mHttpURLConnection.setConnectTimeout(15000);
+       //设置读取超时时间
+       mHttpURLConnection.setReadTimeout(15000);
+       //设置请求参数
+       mHttpURLConnection.setRequestMethod("POST");
+       //添加Header
+       mHttpURLConnection.setRequestProperty("Connection","Keep-Alive");
+       //接收输入流
+       mHttpURLConnection.setDoInput(true);
+       //传递参数时需要开启
+       mHttpURLConnection.setDoOutput(true);
+   } catch (IOException e) {
+       e.printStackTrace();
+   }
+ return mHttpURLConnection ;
+}
+```
+
+接下来就可以通过 `HttpURLConnection#getOutputStream()` 得到的 `OutputStream` 对象向服务器发送数据；通过 `HttpURLConnection#getInputStream()` 得到的 `InputStream` 对象从服务器读取数据。
+
+####1.3 Socket
 
