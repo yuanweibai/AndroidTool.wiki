@@ -557,7 +557,7 @@ http://dev-colorphone-service.appcloudbox.net/user/UUAIMAVYVJJDC/reviewed_shows?
 
 ## 网络框架
 
-[参考](https://blog.csdn.net/itachi85/article/details/50982995)
+[Android网络编程](https://blog.csdn.net/itachi85/article/details/50982995)
 ###一、网络请求 API
 
 `Android` 系统提供了三种网络请求的 `API`，如下：
@@ -603,7 +603,140 @@ public static HttpURLConnection getHttpURLConnection(String url){
 }
 ```
 
-接下来就可以通过 `HttpURLConnection#getOutputStream()` 得到的 `OutputStream` 对象向服务器发送数据；通过 `HttpURLConnection#getInputStream()` 得到的 `InputStream` 对象从服务器读取数据。
+如果有请求体，可以用通过 `HttpURLConnection#getOutputStream()` 得到的 `OutputStream` 对象向服务器发送数据；
+
+然后通过 `HttpURLConnection#connect()` 方法连接服务器；
+
+通过 `HttpURLConnection#getInputStream()` 得到的 `InputStream` 对象从服务器读取数据。
 
 ####1.3 Socket
+
+使用 `Socket` 发起网络请求，如下：
+
+```
+URL url;
+try {
+    url = new URL(addressUrl);
+} catch (MalformedURLException e) {
+    callFailure(e.getMessage());
+    return;
+}
+StringBuilder pathBuilder = new StringBuilder(url.getPath());
+// 查询参数
+if (params != null && !params.isEmpty()) {
+    pathBuilder.append("?");
+    int index = 0;
+    int count = params.size();
+    for (Map.Entry<String, String> entry : params.entrySet()) {
+        pathBuilder.append(entry.getKey()).append("=").append(entry.getValue());
+        if (index < count - 1) {
+            pathBuilder.append("&");
+        }
+        index++;
+    }
+}
+StringBuilder requestBuilder = new StringBuilder();
+//请求行
+requestBuilder.append(method).append(" ").append(pathBuilder.toString()).append(" HTTP/1.1
+//请求头
+String host = url.getHost();
+headers.put("Host", host);
+for (Map.Entry<String, String> entry : headers.entrySet()) {
+    requestBuilder.append(entry.getKey());
+    requestBuilder.append(": ");
+    requestBuilder.append(entry.getValue());
+    requestBuilder.append(System.lineSeparator());
+}
+//空行
+requestBuilder.append(System.lineSeparator());
+//请求体
+String requestBodyContent = ".......";
+requestBuilder.append(requestBodyContent);
+//构造 Socket 对象，连接服务器
+Socket socket = new Socket();
+int port = url.getDefaultPort();
+SocketAddress address = new InetSocketAddress(host, port);
+BufferedWriter writer = null;
+BufferedReader reader = null;
+try {
+    socket.connect(address);
+    //向服务器写数据
+    writer = new BufferedWriter(new OutputStreamWriter(socket.getOutputStream()));
+    String requestMessage = requestBuilder.toString();
+    writer.write(requestMessage);
+    writer.flush();
+    //读取服务器返回的数据
+    long mills = System.currentTimeMillis();
+    InputStream inputStream = socket.getInputStream();
+    reader = new BufferedReader(new InputStreamReader(inputStream));
+    StringBuilder responseBuilder = new StringBuilder();
+    String line;
+    while ((line = reader.readLine()) != null) {
+        if (TextUtils.isEmpty(line)) {
+            break;
+        }
+        responseBuilder.append(line);
+        responseBuilder.append(System.lineSeparator());
+    }
+    byte[] result = new byte[1024];
+    inputStream.read(result);
+    String resultStr = new String(result, "utf-8");
+    String response = responseBuilder.toString() + resultStr;
+    callSuccess(response);
+} catch (IOException e) {
+    callFailure(e.getMessage());
+} finally {
+    try {
+        if (reader != null) {
+            reader.close();
+        }
+        if (writer != null) {
+            writer.close();
+        }
+        socket.shutdownOutput();
+        socket.shutdownInput();
+        socket.close();
+    } catch (IOException ignore) {
+    }
+}
+```
+使用 `Socket` 发起网络请求，需要自己构造**请求报文**，并解析**响应报文**。
+
+关键代码如下：
+
+```
+Socket socket = new Socket();
+SocketAddress address = new InetSocketAddress(host, port);
+try {
+    socket.connect(address);
+}catch(IOException e){
+}
+```
+
+通过上述代码就可以跟服务器建立连接，然后通过 `Socket#getOutputStream()` 得到的 `OutputStream` 对象向服务器发送数据，通过 `Socket#getInputStream()` 得到的 `InputStream` 对象从服务器读取数据。
+
+###二、主流网络框架
+
+####2.1 OkHttp
+
+[Okhttp-wiki 之 Home 主页](https://www.jianshu.com/p/d2667e156097)
+
+####2.2 Retrofit 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
