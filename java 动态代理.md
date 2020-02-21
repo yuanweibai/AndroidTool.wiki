@@ -32,7 +32,7 @@ public class Vendor implements Sell {
         System.out.println("sell somthing"); 
     } 
     
-    public void ad() { 
+    public void add() { 
         System,out.println("add somthing");
     }
 } 
@@ -193,7 +193,7 @@ public class Main {
 
 `InvocationHandler` 可以不用传入委托类，正真的处理方法可以交给 `InvocationHandler#invoke()` 方法去处理，可以通过判断 `method` 作出不同的处理。
 
-**`Retrofit` 的实现中就是利用了动态代理**
+**网络框架`OkHttp` 的实现中就是利用了动态代理**
 
 ###三、代理模式
 

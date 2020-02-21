@@ -54,10 +54,18 @@
 
 ####3、只调用onPause()方法，不调用onStop()方法的时机：
                         
-当一个Activity：B的theme ＝"@android:style/Theme.Dialog”，或者该 `Activity` 的 `style` 中包含 `<item name="android:windowIsFloating">true</item>`时，那在另一个Activity：A中启动Activity：B时，生命周期过程：
+**只有当要启动的 `Activity: B` 的 `theme` 满足以下三个条件中的任意一个条件时，都是只调用 `onPause()` 不调用 `onStop()`:**
+
+1. `theme ＝"@android:style/Theme.Dialog"`;
+2. `theme` 中包含 `<item name="android:windowIsFloating">true</item>`;
+3. `theme` 中包含 `<item name="android:windowIsTranslucent">true</item>`;
+
+那在另一个Activity：A中启动Activity：B时，生命周期过程：
 
 - 弹出Activity：B时：A.onPause() -> B.onCreate() -> B.onStart() -> B.onResume(); 
 - 退出Activity：B时：B.onPause() -> A.onResume() -> B.onStop() -> B.onDestroy();
+
+当处于 Activity: B 的 onResume 状态时，此时灭屏就会调用 B.onPause() -> B.onStop() -> A.onStop()。
  
 经过实验所得，用AlertDialog、DialogFragment等非Activity式的dialog作为Dialog弹出时，并不会调用当前Activity的onPause方法；
     
