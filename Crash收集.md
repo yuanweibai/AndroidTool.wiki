@@ -16,3 +16,7 @@
 
 1. [StackOverFlow](https://stackoverflow.com/questions/25132509/java-lang-runtimeexception-could-not-read-input-channel-file-descriptors-from-p)
 2. [Android句柄泄漏](https://www.jianshu.com/p/93edd033a147)
+
+
+###二、java.util.ConcurrentModificationException 
+
