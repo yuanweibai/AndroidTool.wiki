@@ -6,8 +6,16 @@
 **主动调用 `finish()` 方法：**
 
 1. 如果直接在`onCreate()`方法中调用`finish()`方法，则`Activity`整个生命周期只会调用`onCreate()`和`onDestroy()`方法；
-2. 如果直接在`onResume()`方法中调用`finish()`方法，则`Activity`整个生命周期会调用`onCreate()` 、 `onStart()` 、 `onResume()` 、`onPause()` 、`onStop()` 和`onDestroy()`方法；
-3. 如果直接在`onAttachToWindow()`方法中调用`finish()`方法，则`Activity`整个生命周期会调用`onCreate()` 、 `onStart()` 、 `onResume()` 、`onAttachedToWindow()` 、`onPause()` 、`onStop()` 、`onDestroy()` 和 `onDetachedFromWindow()` 方法；
+2. 如果直接在`onStart()`方法中调用`finish()`方法，则`Activity`整个生命周期只会调用`onCreate()` 、`onStart()` 、`onStop()` 和`onDestroy()`方法；
+3. 如果直接在`onReStart()`方法中调用`finish()`方法，则`Activity` 再次回来的时候会会调用`onRestart()` 和`onDestroy()`方法；
+4. 如果直接在`onResume()`方法中调用`finish()`方法，则`Activity`整个生命周期会调用`onCreate()` 、 `onStart()` 、 `onResume()` 、`onPause()` 、`onStop()` 和`onDestroy()`方法；
+5. 如果直接在`onAttachToWindow()`方法中调用`finish()`方法，则`Activity`整个生命周期会调用`onCreate()` 、 `onStart()` 、 `onResume()` 、`onAttachedToWindow()` 、`onPause()` 、`onStop()` 、`onDestroy()` 和 `onDetachedFromWindow()` 方法； 
+
+**总结：**
+
+在 `Activity` 的生命周期内调用 `finish` 方法，就会从当前状态开始销毁该 `Activity`，如在 `onStart()` 方法中调用 `finish()` 方法，则就会从此时的状态开始销毁 `Activity`，就不会调用 `onResume()` 、`onPause()` 方法，直接调用 `onStop()` 和 `onDestroy()` 方法销毁此 `Activity`。
+
+从 `onRestart()` 方法中调用 `finish()` 方法，就会直接调用 `onDestroy()` 方法。
 
 **手机灭屏：**
 
@@ -60,7 +68,7 @@
 2. `theme` 中包含 `<item name="android:windowIsFloating">true</item>`;
 3. `theme` 中包含 `<item name="android:windowIsTranslucent">true</item>`;
 
-那在另一个Activity：A中启动Activity：B时，生命周期过程：
+那在另一个Activity：A中启动Activity：B时，**一定是 `Activity：B` 的 `Theme` 中满足以上三个条件之一**；生命周期过程：
 
 - 弹出Activity：B时：A.onPause() -> B.onCreate() -> B.onStart() -> B.onResume(); 
 - 退出Activity：B时：B.onPause() -> A.onResume() -> B.onStop() -> B.onDestroy();
@@ -121,14 +129,14 @@ onDestroy()方法是在主动调用activity.finish()或者此activity被剔出�
 
 `taskAffinity` 值的规范：xxx.yyy，如果设置为xxx，就会导致该应用安装不上，提示错误：
 
-> Installation failed with message INSTALL_PARSE_FAILED_MANIFEST_MALFORMED. It is possible that this issue is resolved by uninstalling an existing version of the apk if it is present, and then re-installing.
+> Installation failed with message `INSTALL_PARSE_FAILED_MANIFEST_MALFORMED`. It is possible that this issue is resolved by uninstalling an existing version of the apk if it is present, and then re-installing.
 
 ### 二、在一个应用中新起一个进程
 `android:process=` ，如果是冒号（":"）开头，则是私有进程，如果是小写字母开头，则是全局进程；
 
 设置全局进程时，值的规范是 xxx.yyy，如果是xxx，就会导致该应用安装不上，提示错误:
 
-> Installation failed with message INSTALL_PARSE_FAILED_MANIFEST_MALFORMED. It is possible that this issue is resolved by uninstalling an existing version of the apk if it is present, and then re-installing.
+> Installation failed with message `INSTALL_PARSE_FAILED_MANIFEST_MALFORMED`. It is possible that this issue is resolved by uninstalling an existing version of the apk if it is present, and then re-installing.
 
 ### 三、启动模式
 ####1. standard (默认模式)
@@ -166,4 +174,4 @@ onDestroy()方法是在主动调用activity.finish()或者此activity被剔出�
 
 ### 四、总结
 1. `Activity` 存放在那个任务栈中，跟此 `Activity` 所属的进程没有关系，只跟 `launchModel` 和 `taskAffinity` 有关；
-2. 当 `Activity` 的启动模式是 `singleTop` 、 `singleTask` 或者 `singleInstance` 的时候，记得必须要重写其 `onNewIntent()` 方法，因为有时候 `Intent` 对象是通过 `onNewIntent()` 方法传递的，**完整的流程：`onNewIntent()` -> `onRestart()` -> `onStart()` -> `onResume()`**;
+2. 当 `Activity` 的启动模式是 `singleTop` 、 `singleTask` 或者 `singleInstance` 的时候，记得必须要重写其 `onNewIntent()` 方法，并调用 `setIntent()` 方法，覆盖老的 `intent`；因为有时候 `Intent` 对象是通过 `onNewIntent()` 方法传递的，**完整的流程：`onNewIntent()` -> `onRestart()` -> `onStart()` -> `onResume()`**;
