@@ -124,6 +124,23 @@
 - 需要截获所有的引用更新操作，并且相应地增减目标对象的引用计数器
 - 无法处理循环引用对象
 
+**循环引用：**
+
+```
+class Person{  // 定义 Person 类
+    string name
+    Person lover
+}
+
+lilw = new Person("李雷")    // 生成 person 类的实例 lilw
+hjmmwmw = new Person("韩梅梅") // 生成 person 类的实例 hjmwmw
+
+lilw.lover = hjmwmw   // lilw 引用 hjmwmw
+hjmwmw.lover = lilw   // hjmwmw 引用 lilw
+```
+
+两个对象相互引用，所以各个对象的计数器都为1，且这些对象没有被其他对象引用。所以计数器最小值也为1，不可能为0。**因此不能被回收。**
+
 **2. 可达性分析法**
 
 此方法是将一系列`GC Roots`作为初始的存活对象集合，从该集合中的对象出发，探索所有能被该集合中的对象引用到的对象，并将其加入到该集合中，未被探索到的对象，则是垃圾对象。
