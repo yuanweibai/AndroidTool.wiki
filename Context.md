@@ -161,3 +161,23 @@ context的内存泄漏的原因就是生命周期长的变量引用了生命周�
 1. 不要让生命周期长于activity的对象持有activity的引用；
 2. 如果application的context能搞定的情况下，并且生命周期长的对象，优先使用application的context;
 3. 尽量不要在Activity中使用非静态内部类，因为非静态内部类会隐式地持有外部类实例的引用；可以使用静态内部类，如果需要外部类的实例对象，就以弱引用的方式传入一个外部类的实例对象。
+
+**`Context` 强转成 `Activity`的方法：**
+
+```
+   public static Activity contextToActivitySafely(Context context) {
+        if (context == null) {
+            return null;
+        } else if (context instanceof Activity) {
+            return (Activity) context;
+        } else if (context instanceof ContextThemeWrapper) {
+            return (Activity) (((ContextThemeWrapper) context).getBaseContext());
+        } else if (context instanceof android.support.v7.view.ContextThemeWrapper) {
+            return (Activity) (((android.support.v7.view.ContextThemeWrapper) context).getBaseContext());
+        } else if (context instanceof android.support.v7.widget.TintContextWrapper) {
+            return (Activity) (((android.support.v7.widget.TintContextWrapper) context).getBaseContext());
+        } else {
+            return null;
+        }
+    }
+```
