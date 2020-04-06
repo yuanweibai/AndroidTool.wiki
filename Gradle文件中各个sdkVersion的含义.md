@@ -28,9 +28,11 @@
 
 **向前兼容:**
 
-随着 `Android` 系统的升级，出现新的 `API` 和新的特性，`TargetSdkVersion` 保证了老 `API` 运行在新 `API` 的机子上保持了老 `API` 的行为，而不是新 `API` 的行为特性；
+随着 `Android` 系统的升级，出现新的 `API` 和新的特性，`TargetSdkVersion` 保证了老 `API` 运行在新 `API` 的机子上保持了老 `API` 的行为，而不是新 `API` 的行为特性；运行在小于 `TargetSdkVersion` 的机子上就以当前机子的 `API` 为准。
 
 如：当 `TargetSdkVersion = 21`，且此 `app` 运行在 `api = 23` 的 `Android` 机子上时，此`app` 的行为还是 `api = 21` 的行为，我们都知道 `api 23` 的手机上需要动态获取权限，但是我们只要保证 `TargetSdkVersion` 小于 `23`，就不需要动态获取权限，还是跟之前一样，只要在 `AndroidManifest.xml` 文件中申明权限就行了。
+
+当 `TargetSdkVersion = 23` 时，此时运行在大于等于 `23` 的机子上需要动态申请权限，运行在小于 `23` 的机子上就不需要动态申请权限，在 `AndroidManifest.xml` 注册就可以了。
 
 ### BuildToolsVersion
 
