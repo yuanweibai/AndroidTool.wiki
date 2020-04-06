@@ -206,7 +206,7 @@
 
 ####3.8 Service#onRebind()
 
-此方法只有在 `onUnbind()` 方法返回 `true`，且再次去绑定一个已经解绑但是还活着的 `service` 的时候，才会调用此方法。
+此方法只有在 `onUnbind()` 方法返回 `true`，且再次去绑定一个已经解绑但是还活着的 `service` 的时候，才会调用此方法；且只调用 `onRebind()` 方法，没有调用 `onBind()` 方法。
 
 ####3.9 Service#startForeground(int id,Notification notifiation)
 
@@ -257,34 +257,6 @@ startForeground(NOTIFICATION_ID, builder.build());
 ####3.10 Service#stopForeground(boolean removeNotification)
 
 使**前台 `service`** 变成**后台 `service`**，`removeNotification` 代表是否要移除通知，如果是 `false`，则此 `servcie` 变成后台 `service`，但是通知不会移除；如果是 `true`，则此 `service` 变成后台 `service`，同时移除通知。
-
-###四、8.0 以上对 service 的限制
-
-主要是针对后台运行的 `service` 做了限制。
-
-**前台与后台的定义如下：**
-
-* 具有可见 Activity（不管该 Activity 已启动（`onResume()`）还是已暂停（`onPause()`））。
-* 具有前台 `Service`。
-* 另一个前台应用已关联到该应用（不管是通过绑定到其中一个 `Service`，还是通过使用其中一个内容提供程序）。 例如，如果另一个前台应用绑定到该应用的 `Service`，那么该应用处于前台。
-
-如果以上条件均不满足，应用将被视为处于后台。
-
-当应用处于前台时，不受影响。进入后台时，在一定时间内，应用仍可以创建和使用 `servcie`。在该时间过后，应用将被视为处于**空闲状态**，此时，系统停止应用所有的 `service`，就像 `service` 已经调用了 `stopSelf()` 一样。
-
-**`IntentService` 也因此受到了限制，可以用 `JobIntentService` 来代替。**
-
-`8.0` 及其以后，系统不允许后台应用创建后台 `service`，即不允许调用 `startService()`、`bindService()` 等方法启动 `service`，否则会报 `crash`，如下：
-
-```
-java.lang.IllegalStateException: Not allowed to start service Intent
-```
-
-因此，`Android 8.0` 引入了一种全新的方法 `Context#startForegroundService()`，当应用处于后台时，调用此方法启动一个前台 `service`，当应用处于前台时，就无所谓了，此方法也可以调用，`startService()` 方法也可以调用。
-
-调用 `startForegroundService()` 后，必须要在 **`5秒`** 之内调用 `startForeground()` 方法，把 `service` 变成前台 `service`，否则系统将会停止该 `service` 并发生 `ANR`。
-
-`startForeground()` 最好是放在 `onStartCommand()` 方法中，这是因为连续多次调用 `startService()` 方法，`onCreate()` 只有在创建的时候才会调用，而 `onStartCommand()` 每次都会调用；有时候在 `onStartCommand()` 中调用 `startFroeground()` 可能会晚，即此时已超过了 **`5秒`**，则可以同时在 `onCreate()` 和 `onStartCommand()` 方法中调用 `startForeground()` 方法。
 
 ###四、Service 的分类
 
@@ -341,3 +313,57 @@ new Thread(new Runnable() {
 ```
 
 **`Android 7.1` 之后 `google` 修复这个`bug`，目前没有解决办法。**
+
+##8.0 以上对 service 的限制
+
+[官方文档](https://developer.android.com/about/versions/oreo/background?hl=zh-cn)
+
+主要是针对后台运行的 `service` 做了限制。只有当 `targetSdkVersion` 大于等于 `26` 时，才开始限制，否则就不会限制。
+
+此限制只针对 `startService`，对 `bindService` 没有任何影响，不管是后台还是前台都可以绑定 `service`。**官方文档有说明。**
+
+**前台与后台的定义如下：**
+
+* 具有可见 Activity（不管该 Activity 已启动（`onResume()`）还是已暂停（`onPause()`））。
+* 具有前台 `Service`。
+* 另一个前台应用已关联到该应用（不管是通过绑定到其中一个 `Service`，还是通过使用其中一个内容提供程序）。 例如，如果另一个前台应用绑定到该应用的 `Service`，那么该应用处于前台。
+
+如果以上条件均不满足，应用将被视为处于后台。
+
+当应用处于前台时，不受影响。进入后台时，**在一定时间内(经过测试，灭屏后5分钟左右)**，应用仍可以创建和使用 `servcie`。在该时间过后，应用将被视为处于**空闲状态**，此时，系统停止应用所有的 `service`，就像 `service` 已经调用了 `stopSelf()` 一样，且不能通过 `startService()`  方法创建 `service`。
+
+**测试：**
+
+机型：`Smartisan DE106 Android 8.1.0`
+
+测试方法：启动应用，给一个按钮设置一个监听，点击此按钮后，`5分钟` 后通过 `startService` 启动一个 `service`；然后点击该按钮，点击 `home` 键，启动微信，灭屏。
+
+测试结果：启动 `service` 失败，并抛出异常，如下：
+
+```
+   java.lang.IllegalStateException: Not allowed to start service Intent { cmp=rango.tool.androidtool/.service.TestService }: app is in background uid UidRecord{d72eb15 u0a116 LAST bg:+4m58s931ms idle change: procs:1 seq(0, SmtFlags:00,0)}
+        at android.app.ContextImpl.startServiceCommon(ContextImpl.java:1540)
+        at android.app.ContextImpl.startService(ContextImpl.java:1496)
+        at android.content.ContextWrapper.startService(ContextWrapper.java:650)
+        at rango.tool.androidtool.experiments.activity.ServiceActivity$1.run(ServiceActivity.java:63)
+        at android.os.Handler.handleCallback(Handler.java:790)
+        at android.os.Handler.dispatchMessage(Handler.java:99)
+        at android.os.Looper.loop(Looper.java:167)
+        at android.app.ActivityThread.main(ActivityThread.java:7145)
+        at java.lang.reflect.Method.invoke(Native Method)
+        at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:438)
+```
+
+**结论：**
+
+`8.0` 及其以上，当应用退到后台一定时间之后（可能是5分钟左右），系统不允许后台应用创建后台 `service`，即不允许调用 `startService()` 方法启动 `service`，否则会报 `crash`，如上所述。
+
+####解决方案
+
+因此，`Android 8.0` 引入了一种全新的方法 `Context#startForegroundService()`，当应用处于后台时，调用此方法启动一个前台 `service`，当应用处于前台时，就无所谓了。
+
+调用 `startForegroundService()` 后，必须要在 **`5秒`** 之内调用 `startForeground()` 方法，把 `service` 变成前台 `service`，否则系统将会停止该 `service` 并发生 `ANR`。
+
+`startForeground()` 最好是放在 `onStartCommand()` 方法中，这是因为连续多次调用 `startService()` 方法，`onCreate()` 只有在创建的时候才会调用，而 `onStartCommand()` 每次都会调用；有时候在 `onStartCommand()` 中调用 `startFroeground()` 可能会晚，即此时已超过了 **`5秒`**，则可以同时在 `onCreate()` 和 `onStartCommand()` 方法中调用 `startForeground()` 方法。
+
+**`IntentService` 也因此受到了限制，可以用 `JobIntentService` 来代替。**
