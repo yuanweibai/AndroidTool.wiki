@@ -40,9 +40,27 @@ context.unRegisterReceiver(myReceiver);
                          
 **动态注册的BroadcastReceiver 的生命周期相对要长，取决于什么时候注销此BroadcastReceiver。**
 
-###四、生命周期
+###四、广播的发送方式
 
-####4.1 静态注册的BroadcastReceiver
+所有的广播都是通过 `Action` 来发送的，我们通过构造一个 `Intent` 来携带此 `Action`。`Action` 是注册的时候定好的。
+
+####4.1 Context#sendBroadcast(Intent intent)
+
+最普通的发送广播的方式，`Intent` 携带了必须的 `Action`，同时还可以携带一些需要传递的数据。
+
+####4.2 Context#sendBroadcast(Intent intent, String receiverPermission) 
+
+带权限的发送，需要接收方的应用具备 `receiverPermission` 权限才可以接收，接收方的应用需要通过 `<uses-permission>` 标签来声明权限。该权限可以是系统定义好的权限，也可以是自定义的权限。
+
+####4.3 Context#sendOrderedBroadcast(Intent intent,String receiverPermission) 
+
+发送有序广播，需要接收方的应用具备 `receiverPermission` 权限才可以接收，接收方的应用需要通过 `<uses-permission>` 标签来声明权限。该权限可以是系统定义好的权限，也可以是自定义的权限。
+
+`receiverPermission` 等于 `null`，代表不需要任何权限。
+
+###五、生命周期
+
+####5.1 静态注册的BroadcastReceiver
 
 其生命周期跟onReceive(Context context, Intent intent)方法的执行时间有关；
 
@@ -50,7 +68,7 @@ context.unRegisterReceiver(myReceiver);
 
 因此当一个进程中只有一个BroadcastReceiver组件时，当该BroadcastReceiver的onReceive()方法执行完后，该BroadcastReceiver对象就可能被回收，此时该进程也就可能被回收了；
 
-####4.2 静态注册的BroadcastReceiver可能导致的问题
+####5.2 静态注册的BroadcastReceiver可能导致的问题
 
 #####1. 非静态的成员变量永远都是初始值
 
@@ -80,17 +98,17 @@ handler = new Handler(handlerThread.getLooper());
 
 用service来代替异步操作，且用MyApplication.getApplicationContext().startService()方法来启动一个service，记得要用全局context，还要记得不要用bindService()（猜想：因为没有时机去unBindService()，不是的吧？，context.startService（）之后，若context退出时，service还在继续运行，直到调用了stopService(),而context.bindService（）之后，Context若退出，系统会自动调用unbindService（））；也可以用IntentService来代替Service;
 
-####4.2 动态注册的BroadcastReceiver
+####5.3 动态注册的BroadcastReceiver
 
 动态注册的BroadcastReceiver在不需要的时候，必须手动注销掉，即其生命周期就是从注册到注销。
 
 动态注册的BroadcastReceiver接收消息时，不会去新建BroadcastReceiver的实例对象，因为在注册的时候，已经创建好了；所以每次接收消息都是同一个对象。
 
-###五、广播种类
+###六、广播种类
 
 我们发送一条广播，但是广播的接收器有可能不止一个，只有具有对应的action的广播接收器都可以接受此广播；
 
-####5.1 普通广播
+####6.1 普通广播
 
 context.sendBroadcast(Intent intent)，此方法用于发送普通广播；
 
@@ -102,7 +120,7 @@ context.sendBroadcast(Intent intent)，此方法用于发送普通广播；
  
 实验证明：似乎并不是异步的，第一个注册的BroadcastReceiver的onReceive()方法中，延迟20秒，如果是异步的，那其他的BroadcastReceiver应该接收到广播了，但是事实上并没有接收到，只有当20秒后，第一个BroadcastReceiver的onReceive()方法执行完后，下一个BroadcastReceiver才接收到广播；
 
-####5.2 有序广播
+####6.2 有序广播
 
 有序广播指的是接收广播的广播器有一定的顺序，且当一个广播器处理完之后，才会传给下一个广播；
 
@@ -162,7 +180,7 @@ receiverPermission代表的是接收此广播的应用所必须要有的权限�
 
 **缺点：** 效率低
 
-####5.3 粘性广播
+####6.3 粘性广播
 
 粘性广播指的是当发出一个粘性广播时，如果没有注册接收此广播的广播接收器，那此粘性广播并不会消失，会一直在消息队列中等待接收它的广播接收器，当接收此广播的广播接收器注册了，就会把此粘性广播发给广播接收器；
 
@@ -181,11 +199,11 @@ context.sendStickyBroadcast(Intent intent);
 
 一般来说，当广播接收器中的onReceive()方法执行时间超过10秒，系统在资源不足时，有可能将其结束掉，或不让其执行；但是粘性广播没有这个限制，粘性广播的intent会一直保持到广播结束；但是一般也不可能让onReceive()方法执行10秒，那这属于耗时操作了，这就需要放到子线程去做了。
 
-###六、通过权限限制广播
+###七、通过权限限制广播
 
 您可以通过权限将广播限定到拥有特定权限的一组应用。您可以对广播的发送器或接收器施加限制。
 
-####6.1 带权限的发送
+####7.1 带权限的发送
 
 当您调用 sendBroadcast(Intent, String) 或 sendOrderedBroadcast(Intent, String, BroadcastReceiver, Handler, int, String, Bundle) 时，可以指定权限参数。接收器若要接收此广播，则必须通过其清单中的 标记请求该权限（如果存在危险，则会被授予该权限）。例如，以下代码会发送广播：
 
@@ -203,7 +221,7 @@ sendBroadcast(new Intent("com.example.NOTIFY"), Manifest.permission.SEND_SMS);
 
 注意：自定义权限将在安装应用时注册。定义自定义权限的应用必须在使用自定义权限的应用之前安装。
 
-####6.2 带权限的接收
+####7.2 带权限的接收
 
 如果您在注册广播接收器时指定了权限参数（通过 `registerReceiver(BroadcastReceiver, IntentFilter, String, Handler)` 或清单中的 `<receiver>` 标记指定），则广播方必须通过其清单中的 `<uses-permission>` 标记请求该权限（如果存在危险，则会被授予该权限），才能向该接收器发送 `Intent`。
 
