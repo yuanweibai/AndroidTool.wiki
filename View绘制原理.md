@@ -201,4 +201,30 @@ int measureSpecWidth = MeasureSpec.makeMeasureSpec(size,mode); // size 是大小
 所有的布局文件都是通过 `LayoutInflater` 加载的，并把子 `View` 添加到外层 `ViewGroup` 中。
 
 
-                   
+###八、View#post(Runnable) 与 Handler#post(Runnable)
+
+**View#post(Runnable)**
+
+```
+public boolean post(Runnable action) {
+    final AttachInfo attachInfo = mAttachInfo;
+    if (attachInfo != null) {
+        return attachInfo.mHandler.post(action);
+    }
+    // Postpone the runnable until we know on which thread it needs to run.
+    // Assume that the runnable will be successfully placed after attach.
+    getRunQueue().post(action);
+    return true;
+}
+```
+
+由上述代码可知，当 `attachInfo` 不等于空的时候，会通过 `attachInfo.mHandler` 发送到消息队列，`mHandler` 是一个 `Handler` 对象，也是发送到主线程的**消息队列**。
+
+当 `attachInfo` 等于空的时候，会保存在一个 `HandlerActionQueue` 的对象中，当调用 `View#dispatchAttachedToWindow()` 方法时，会调用 `HandlerActionQueue#executeActions(Handler)` 来把保存下来的 `Runnable` 通过 `Handler` 发送到主线程的消息队列中。`View#dispatchAttachedToWindow()` 方法中给 `mAttachInfo` 赋了值，此后，`View#post(Runnable)` 都会把 `Runnable` 通过 `mAttachInfo#mHandler` 发送到主线程的消息队列中。
+
+`View#dispatchAttachedToWindow()` 方法是在 `ViewRootImpl#performTraversals()` 方法中调用的；`ViewRootImpl#performTraversals()` 方法中处理了 `View` 的绘制，这也是一个消息，所以 `HandlerActionQueue` 中的 `Runnable` 是在此消息之后执行的。
+
+
+**Handler#post(Runnable)**
+
+`Handler#post(Runnable)` 是把 `Runnable` 发送到 `Handler` 指向的消息队列中。
