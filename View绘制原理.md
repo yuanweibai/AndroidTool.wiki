@@ -154,15 +154,15 @@ MeasureSpec 封装了父布局对子元素的布局要求：模式和大小； M
 
 ####1. MeasureSpec.UNSPECIFIED:
 
-未指定的，即父布局没有给子元素任何布局要求，子元素可以得到自己想要的大小；
+未指定的，`View` 可以得到自己想要的大小；
 
 ####2. MeasureSpec.EXACTLY:
 
-精准的，即父布局指定了子元素的确切大小，子元素将被限定在父布局指定的边界内而忽略它本身大小；固定int值 或者 match_parent  就是这种模式；
+精准的，固定int值 或者 match_parent  就是这种模式；
 
 ####3. MeasureSpec.AT_MOST:
 
-至多，即子元素有个最大值，如果子元素小于此最大值，则按照子元素的大小来显示，否则就按最大值来显示而忽略子元素本身的大小；wrap_content 就是这种模式。
+至多，；wrap_content 就是这种模式。
 
 **大小(size)：**
 
@@ -181,6 +181,126 @@ int size = MeasureSpec.getSize(measureSpecWidth);
 ```
 int measureSpecWidth = MeasureSpec.makeMeasureSpec(size,mode); // size 是大小，mode 是模式；
 ```
+
+**如何决定一个 `View` 的大小的？如下：**
+
+```
+/**
+ * Does the hard part of measureChildren: figuring out the MeasureSpec to
+ * pass to a particular child. This method figures out the right MeasureSp
+ * for one dimension (height or width) of one child view.
+ *
+ * The goal is to combine information from our MeasureSpec with the
+ * LayoutParams of the child to get the best possible results. For example
+ * if the this view knows its size (because its MeasureSpec has a mode of
+ * EXACTLY), and the child has indicated in its LayoutParams that it wants
+ * to be the same size as the parent, the parent should ask the child to
+ * layout given an exact size.
+ *
+ * @param spec 父布局的宽或者高的 measureSpec
+ * @param padding The padding of this view for the current dimension and
+ *        margins, if applicable
+ * @param childDimension How big the child wants to be in the current
+ *        dimension
+ * @return a MeasureSpec integer for the child
+ */
+public static int getChildMeasureSpec(int spec, int padding, int childDimension) {
+    int specMode = MeasureSpec.getMode(spec);
+    int specSize = MeasureSpec.getSize(spec);
+    int size = Math.max(0, specSize - padding);
+    int resultSize = 0;
+    int resultMode = 0;
+    switch (specMode) {
+    // Parent has imposed an exact size on us
+    case MeasureSpec.EXACTLY:
+        if (childDimension >= 0) {
+            resultSize = childDimension;
+            resultMode = MeasureSpec.EXACTLY;
+        } else if (childDimension == LayoutParams.MATCH_PARENT) {
+            // Child wants to be our size. So be it.
+            resultSize = size;
+            resultMode = MeasureSpec.EXACTLY;
+        } else if (childDimension == LayoutParams.WRAP_CONTENT) {
+            // Child wants to determine its own size. It can't be
+            // bigger than us.
+            resultSize = size;
+            resultMode = MeasureSpec.AT_MOST;
+        }
+        break;
+    // Parent has imposed a maximum size on us
+    case MeasureSpec.AT_MOST:
+        if (childDimension >= 0) {
+            // Child wants a specific size... so be it
+            resultSize = childDimension;
+            resultMode = MeasureSpec.EXACTLY;
+        } else if (childDimension == LayoutParams.MATCH_PARENT) {
+            // Child wants to be our size, but our size is not fixed.
+            // Constrain child to not be bigger than us.
+            resultSize = size;
+            resultMode = MeasureSpec.AT_MOST;
+        } else if (childDimension == LayoutParams.WRAP_CONTENT) {
+            // Child wants to determine its own size. It can't be
+            // bigger than us.
+            resultSize = size;
+            resultMode = MeasureSpec.AT_MOST;
+        }
+        break;
+    // Parent asked to see how big we want to be
+    case MeasureSpec.UNSPECIFIED:
+        if (childDimension >= 0) {
+            // Child wants a specific size... let him have it
+            resultSize = childDimension;
+            resultMode = MeasureSpec.EXACTLY;
+        } else if (childDimension == LayoutParams.MATCH_PARENT) {
+            // Child wants to be our size... find out how big it should
+            // be
+            resultSize = View.sUseZeroUnspecifiedMeasureSpec ? 0 : size;
+            resultMode = MeasureSpec.UNSPECIFIED;
+        } else if (childDimension == LayoutParams.WRAP_CONTENT) {
+            // Child wants to determine its own size.... find out how
+            // big it should be
+            resultSize = View.sUseZeroUnspecifiedMeasureSpec ? 0 : size;
+            resultMode = MeasureSpec.UNSPECIFIED;
+        }
+        break;
+    }
+    //noinspection ResourceType
+    return MeasureSpec.makeMeasureSpec(resultSize, resultMode);
+}
+```
+
+这是 `ViewGroup` 中的一个静态方法，参数注释中都有解释。其中 `padding` 并不是设置的 `padding`，真正的值是父布局不能使用的尺寸，即 `padding` 和 `margin` 以及已经使用了尺寸之和：
+
+```
+// 这些都是父布局的 padding 和 margin 以及已经使用了尺寸之和，
+padding = mPaddingLeft + mPaddingRight + lp.leftMargin + lp.rightMargin+ widthUsed;
+```
+
+`resultSize` 代表是子 `View` 的宽或者高的具体值，`resultMode` 代表的是子 `View` 的宽或高的模式。
+
+具体请看代码，**代码已经写的很清楚了**。
+
+上述方法中的局部变量 `size` 是父布局剩余可用的尺寸。
+
+当被指定为 `MeasureSpec.UNSPECIFIED` 时，`resultSize` 是跟手机版本有关系的，即由 `View.sUseZeroUnspecifiedMeasureSpec` 决定的，`sUseZeroUnspecifiedMeasureSpec` 是一个静态变量，是在 `View` 的构造方法中赋值的，如下：
+
+```
+sUseZeroUnspecifiedMeasureSpec = targetSdkVersion < Build.VERSION_CODES.M;
+```
+
+**因此**当 `api` < 23 时，`resultSize` 等于 0；否则 `resultSize` 等于 `size`，即父布局剩余的尺寸。
+
+**`MeasureSpec.UNSPECIFIED` 的应用：**
+
+在日常定制 `View` 时，确实很少会专门针对这个模式去做特殊处理，大多数情况下，都会把它当成`MeasureSpec.AT_MOST` 一样看待，就比如最最常用的 `TextView`，它在测量时也是不会区分`UNSPECIFIED` 和 `AT_MOST` 的。
+
+不过，虽说这个模式比较少直接接触到，但很多场景下，我们已经在不知不觉中用上了，比如 `RecyclerView` 的 `Item`，如果 `Item` 的宽/高是 `wrap_content` 且列表可滚动的话，那么Item的宽/高的测量模式就会是 `UNSPECIFIED` 。还有就是 `NestedScrollView` 和 `ScrollView`，因为它们都是扩展自 `FrameLayout`，所以它们的子 `View` 会测量两次，第一次测量时，子 `View` 的 `heightMeasureSpec` 的模式是写死为 `UNSPECIFIED` 的。
+
+我们在自定义ViewGroup过程中，如果允许子 `View` 的尺寸比 `ViewGroup` 大的话，在测量子 `View` 时就可以把 `Mode` 指定为 `UNSPECIFIED`。
+
+**一个 `View` 是怎么决定自己的大小的？**
+
+根据父布局传入的宽和高的 `MeasureSpec` 在根据自己的 `onMeasure` 方法，共同决定的。
 
 ###六、自定义view
 
