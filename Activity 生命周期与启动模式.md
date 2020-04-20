@@ -111,6 +111,11 @@ onDestroy()方法是在主动调用activity.finish()或者此activity被剔出�
 当Activity:A 的启动模式是standard的时候，会重新创建一个Activity:A 的实例，记为A1，其生命周期如下：
 > A.onPause() -> A1.onCreate() -> A1.onStart() -> A1.onResume() -> A.onStop();
 
+####10、横竖屏切换
+
+当发生横竖屏切换时，会把当前 `Activity` 销毁，并再次创建一个 `Activity`，生命周期如下：
+
+> `onPause()` -> `onSaveInstanseState()` -> `onStop()` -> `onDestroy()` -> `onCreate()` -> `onStart()` -> `onRestoreInstanceState()` -> `onResume()`
 
 ## Android 四种启动模式
 `Android` 四大组件中，只有 `Activity` 具有该属性，其他的没有。
@@ -175,3 +180,79 @@ onDestroy()方法是在主动调用activity.finish()或者此activity被剔出�
 ### 四、总结
 1. `Activity` 存放在那个任务栈中，跟此 `Activity` 所属的进程没有关系，只跟 `launchModel` 和 `taskAffinity` 有关；
 2. 当 `Activity` 的启动模式是 `singleTop` 、 `singleTask` 或者 `singleInstance` 的时候，记得必须要重写其 `onNewIntent()` 方法，并调用 `setIntent()` 方法，覆盖老的 `intent`；因为有时候 `Intent` 对象是通过 `onNewIntent()` 方法传递的，**完整的流程：`onNewIntent()` -> `onRestart()` -> `onStart()` -> `onResume()`**;
+
+###五、Activity 异常销毁
+
+####5.1 什么情况 activity 会被异常销毁？
+
+1. 系统由于内存不足会导致 `Activity` 被销毁；
+2. 改变屏幕方向，`Activity` 会被销毁并重建；
+3. 改变设备语言设定, 键盘弹出等。
+
+
+####5.2 onSaveInstanceState() 和 onRestoreInstanceState() 方法
+
+```
+/**
+ * Called to retrieve per-instance state from an activity before being killed
+ * so that the state can be restored in {@link #onCreate} or
+ * {@link #onRestoreInstanceState} (the {@link Bundle} populated by this method
+ * will be passed to both).
+ *
+ * This method is called before an activity may be killed so that when it
+ * comes back some time in the future it can restore its state.  For example,
+ * if activity B is launched in front of activity A, and at some point activity
+ * A is killed to reclaim resources, activity A will have a chance to save the
+ * current state of its user interface via this method so that when the user
+ * returns to activity A, the state of the user interface can be restored
+ * via {@link #onCreate} or {@link #onRestoreInstanceState}.
+ */
+protected void onSaveInstanceState(@NonNull Bundle outState) {
+}
+
+/**
+ * This method is called after {@link #onStart} when the activity is
+ * being re-initialized from a previously saved state, given here in
+ * <var>savedInstanceState</var>.  Most implementations will simply use {@link #onCreate}
+ * to restore their state, but it is sometimes convenient to do it here
+ * after all of the initialization has been done or to allow subclasses to
+ * decide whether to use your default implementation.  The default
+ * implementation of this method performs a restore of any view state that
+ * had previously been frozen by {@link #onSaveInstanceState}.
+ *
+ * <p>This method is called between {@link #onStart} and
+ * {@link #onPostCreate}.
+ */
+protected void onRestoreInstanceState(@NonNull Bundle savedInstanceState) {
+}
+```
+
+**`onSaveInstanceState()` 方法和 `onRestoreInstanceState()` 方法不是成对调用的。**
+
+####5.2.1 onSaveInstanceState() 方法的调用时机
+
+`onSaveInstanceState()` 的调用遵循一个重要原则，当存在系统 **“未经你的许可”** 就销毁`activity`的**可能**，则 `onSaveInstanceState()` 会被系统调用。
+
+当某个 `activity` 变得 **"容易"** 被系统销毁时，该 `activity` 的 `onSaveInstanceState()` 就会被执行，除非该 `activity` 是被用户主动销毁的，例如当用户按`BACK` 键的时候。
+
+注意上面的双引号，何为 **"容易"**？意思就是说该activity还没有被销毁，而仅仅是一种可能性。这种可能性有哪些？
+
+1. **当用户按下HOME键时：**系统不知道你按下 `HOME` 后要运行多少其他的程序，自然也不知道该 `activity` 是否会被销毁，因此就会调用 `onSaveInstanceState()` 方法；
+2. 从最近程序中选择其他程序；
+3. 按下电源按键（关闭屏幕显示）时；
+4. 从当前 `activity` 中启动一个新的 `activity`，且该 `Activity` 不可见，即调用了 `onStop` 方法；该 `Activity` 方法的调用顺序：`onPause` -> `onSaveInstanceState()` -> `onStop`；
+5. 横竖屏切换时。
+
+以上五种情况下，都会调用 `onSaveInstanceState()` 方法，当再次启动时，不一定会调用 `onRestoreIntanceState()` 方法。
+
+`onSaveInstanceState()` 的调用时机经常发生在 `onPause()` 或 `onStop()` 方法之前；经测试，`onSaveInstanceState()` 方法发生在 `onPause()` 方法之后，`onStop()` 方法之前。
+
+####5.2.2 onRestoreIntanceState() 方法的调用时机
+
+`onRestoreInstanceState()` 被调用的前提条件是: **在未经你的许可下，`activity` 确实被系统销毁了。**
+
+当 `Activity` 退到后台（按 `home` 键、灭屏、跳转到其他程序等），都有可能因为系统内存不足而回收此 `Activity`，当发生了类似的情况，`onRestoreInstanceState()` 方法就会被调用。
+
+**例1：**横竖屏切换，此时 `onSaveInstanceState()` 和 `onRestoreIntanceState()` 方法都会被调用。
+
+**例2：**按 `home` 键退出，立即再回到该 `activity`，此时只会调用 `onSaveInstanceState()` 方法，不会调用 `onRestoreInstanceState()` 方法。
