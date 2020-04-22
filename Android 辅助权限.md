@@ -163,7 +163,7 @@ public class ToolAccessibilityService extends AccessibilityService {
 </service>
 ```
 
-`android.permission.BIND_ACCESSIBILITY_SERVICE` 不需要声明，是系统启动该 `Service`。
+`android.permission.BIND_ACCESSIBILITY_SERVICE` 权限只有系统可以声明；此时指定该权限，说明该 `Service` 只能被系统绑定。声明该权限是为了防止其他应用绑定该 `Service`。
 
 `action` 必须是 `android.accessibilityservice.AccessibilityService`。
 
