@@ -202,6 +202,27 @@ public class ToolAccessibilityService extends AccessibilityService {
 
 `android:description` 是会显示在系统界面中的，开启辅助权限的时候会看到。
 
+####1.3 常用功能
+
+#####1.3.1 回退功能
+
+```
+AccessibilityService#performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
+```
+
+#####1.3.2 按 home 键
+
+```
+AccessibilityService#performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+```
+
+#####1.3.3 最近应用
+
+```
+AccessibilityService#performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS)
+```
+
+还有很多 `GLOBAL_ACTION_...`，都在 `AccessibilityServicew` 中定义的。
 
 ###二、开启 Accessibility 权限
 
