@@ -47,7 +47,7 @@ Application是继承ContextWrapper的；
 
 ####1. dialog的显示
 
-`android` 系统中，并不允许 `activity` 和n`dialog` 凭空出现，一个 `activity` 启动必须建立在另一个 `activity` 的基础上，以此形成返回栈，或者可以启动一个新的栈；而 `dialog` 必须在一个 `activity` 上面弹出（除非是 `System Alert` 类型的 `dialog`），因此这就限制了，必须使用`Activity` 类型的 `Context`;
+`android` 系统中，并不允许 `activity` 和 `dialog` 凭空出现，一个 `activity` 启动必须建立在另一个 `activity` 的基础上，以此形成返回栈，或者可以启动一个新的栈；而 `dialog` 必须在一个 `activity` 上面弹出（除非是 `System Alert` 类型的 `dialog`），因此这就限制了，必须使用`Activity` 类型的 `Context`;
         
 ####2. 启动activity: startActivity()
 

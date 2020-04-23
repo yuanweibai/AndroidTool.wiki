@@ -256,3 +256,44 @@ protected void onRestoreInstanceState(@NonNull Bundle savedInstanceState) {
 **例1：**横竖屏切换，此时 `onSaveInstanceState()` 和 `onRestoreIntanceState()` 方法都会被调用。
 
 **例2：**按 `home` 键退出，立即再回到该 `activity`，此时只会调用 `onSaveInstanceState()` 方法，不会调用 `onRestoreInstanceState()` 方法。
+
+####5.3 FragmentActivity#onSaveInstanceState() 方法的实现
+
+```
+/**
+ * Save all appropriate fragment state.
+ */
+@Override
+protected void onSaveInstanceState(Bundle outState) {
+    super.onSaveInstanceState(outState);
+    markFragmentsCreated();
+    Parcelable p = mFragments.saveAllState();
+    if (p != null) {
+        outState.putParcelable(FRAGMENTS_TAG, p);
+    }
+    if (mPendingFragmentActivityResults.size() > 0) {
+        outState.putInt(NEXT_CANDIDATE_REQUEST_INDEX_TAG, mNextCandidateRequestIndex);
+        int[] requestCodes = new int[mPendingFragmentActivityResults.size()];
+        String[] fragmentWhos = new String[mPendingFragmentActivityResults.size()];
+        for (int i = 0; i < mPendingFragmentActivityResults.size(); i++) {
+            requestCodes[i] = mPendingFragmentActivityResults.keyAt(i);
+            fragmentWhos[i] = mPendingFragmentActivityResults.valueAt(i);
+        }
+        outState.putIntArray(ALLOCATED_REQUEST_INDICIES_TAG, requestCodes);
+        outState.putStringArray(REQUEST_FRAGMENT_WHO_TAG, fragmentWhos);
+    }
+}
+```
+
+看代码可知，`Activity` 被系统异常回收后，会把所有的 `Fragment` 保存下来，当再次展示的时候，“可能” 会恢复保存的 `Fragment`；但是我们往往并不需要这些 `Fragment`，所以我们就可以在自己的 `Activity#onCreate()` 中这样做，如下：
+
+```
+@Override
+protected void onCreate(@Nullable Bundle savedInstanceState) {
+    if (savedInstanceState != null){
+        final String FRAGMENTS_TAG = "android:support:fragments";
+        savedInstanceState.putParcelable(FRAGMENTS_TAG, null);
+    }
+    super.onCreate(savedInstanceState);
+}
+```
