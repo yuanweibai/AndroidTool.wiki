@@ -257,9 +257,10 @@ ContentProvider当用做进程间通信时，只能对数据增删改查，而�
 
 上述流程只限制在主进程中，如果 `ContentProvider` 注册在其他进程中，则主进程启动的时候并不会创建其他进程的 `ContentProvider`，只有当 `ContentProvider` 所在的进程启动的时候才会创建，或者访问此 `ContentProvider` 的时候才会创建。
 
-**疑问：**
+**总结：**
 
-有时候会遇到一些问题，貌似就是因为`Application#onCreate()`方法在`ContentProvider#onCreate()`之前执行所导致的？？？
+- `ContentProvider` 是在**【所在进程】**启动的时候创建的，且先调用 `ContentProvider#onCreate()` 方法再调用 `Application#onCreate()` 方法；
+- 当 `ContentProvider` 在子进程中且该子进程并未启动时，访问该 `ContentProvider`，会先创建该子进程、创建 `ContentProvider`，然后在访问该 `ContentProvider`。
 
 ###六、ContentProvider 是如何实现通信的
 
@@ -271,5 +272,28 @@ ContentProvider当用做进程间通信时，只能对数据增删改查，而�
 
 `ContentResolver` 虽然是通过 `Binder` 进程间通信机制打通了应用程序之间共享数据的通道，但 `ContentProvider` 组件在不同应用程序之间传输数据是基于匿名共享内存机制来实现的。
 
+###七、ContentProviderOperation 批量操作
 
+可以利用 `ContentProviderOperation` 批量操作 `ContentProvider`，这样做的目的是可以提供性能。
 
+**`ContentProviderOperation` 的使用：**
+
+```
+ArrayList<ContentProviderOperation> operationList = new ArrayList<>();
+operationList.add(ContentProviderOperation
+        .newInsert(OtherProcessProvider.createRemoteConfigContentUri())
+        .withYieldAllowed(true)
+        .build());
+operationList.add(ContentProviderOperation
+        .newAssertQuery(OtherProcessProvider.createRemoteConfigContentUri())
+        .withYieldAllowed(true)
+        .build());
+try {
+    getContentResolver().applyBatch(OtherProcessProvider.AUTHORITIES, operationList);
+}catch (Exception ignore){
+} 
+```
+
+`ContentProviderOperation` 是采用 `Builder` 的构建方式的，具体方法可以查看源码。
+
+大概是这么用，目前还没用过。
