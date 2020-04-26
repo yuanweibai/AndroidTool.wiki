@@ -297,3 +297,9 @@ protected void onCreate(@Nullable Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
 }
 ```
+
+####5.4 View 的状态也是会被保存的
+
+`Activity` 在调用 `onSaveInstanceState()` 的时候，也会调用 `View#onSaveInstanceState()` 对 `View` 的状态进行保存，在 `Activity#onRestoreInstanceState()` 方法中也会调用 `View#onRestoreInstanceState()` 方法。
+
+**想要保存 `View` 的状态，必须为此 `View` 指定一个 `id`，否则无法保存。且此 `id` 在此 `Activity` 中是唯一的，否则就会被后保存的相同 `id` 的 `View` 的状态覆盖。**
