@@ -117,6 +117,84 @@ onDestroy()方法是在主动调用activity.finish()或者此activity被剔出�
 
 > `onPause()` -> `onSaveInstanseState()` -> `onStop()` -> `onDestroy()` -> `onCreate()` -> `onStart()` -> `onRestoreInstanceState()` -> `onResume()`
 
+
+####11、onActivityResult()
+
+**举例：** 从 `ActivityA` 跳转到 `ActivityB`
+
+1. 在 `ActivityA` 中启动 `ActivityB` 的时候，利用 `startActivityForResult()`;
+2. 在 `ActivityA` 中重写 `onActivityResult()` 方法；
+3. 在 `ActivityB` 中返回 `ActivityA` 的时候，调用 `setResult()` 方法。
+
+`onActivityResult()` 方法是为了从 `ActivityB` 返回 `ActivityA` 时，能够带回来一些数据。
+
+**`startActivityForResult(Intent intent,int requestCode)`:**
+
+- `intent`: 是要启动的 `Activity`；
+- `requestCode`: 在 `onActivityResult()` 方法中可以根据此 `requestCode` 是从哪儿来的；
+
+**`onActivityResult(int requestCode,int resultCode, Intent data)`:**
+
+- `requestCode`: 就是从 `startActivityForResult()` 传过来的；
+- `resultCode`: 用于判断是否成功，一般的值有：`Activity.RESULT_CANCELED` 和 `Activity.RESULT_OK`；
+- `data`: 就是从 `setResult()` 方法中传过来的。
+
+**`setResult(int resultCode, Intent data)`:**
+
+- `resultCode`: 就是传给 `onActivityResult()` 的，用于判断是否成功，一般的值有：`Activity.RESULT_CANCELED` 和 `Activity.RESULT_OK`；
+- `data`: 也是传给 `onActivityResult()` 的，携带的数据。
+
+如果不调用 `setResult()` 方法，在 `onActivityResult()` 中：`resultCode == Activity.RESULT_CANCELED`，`data == null`。
+
+从 `ActivityB` 返回到 `ActivityA`的生命周期方法调用顺序：
+
+- `ActivityA` 处于 `onStop()`状态
+
+> `B.onPause()` -> `A.onActivityResult()` -> `A.onRestart()` -> `A.onStart()` -> `A.onResume()` -> `B.onStop()` -> `B.onDestroy()`
+
+- `ActivityA` 处于 `onPause()`状态
+
+> `B.onPause()` -> `A.onActivityResult()` -> `A.onResume()` -> `B.onStop()` -> `B.onDestroy()`
+
+**什么情况下 `onActivityResult()` 方法不管用：**
+
+
+从 `ActivityA` 跳转到 `ActivityB` 时，当设置 `Intent.FLAG_ACTIVITY_NEW_TASK` 的时候，会立即调用 `onActivityResult()` 方法，且 `resultCode == Activity.RESULT_CANCELED`，`data == null`。
+
+此时的生命周期变化：
+
+> `A.onPause()` -> `A.onActivityResult()` -> `A.onResume()` -> `A.onPause()` -> `B.onCreate()` -> `B.onStart()` -> `B.onResume()`
+
+此时从 `ActivityB` 返回 `ActivityA` 的时候，就不会调用 `A.onActivityResult()` 方法来。
+
+**原因：**可以查看 `ActivityStackSupervisor.java` 的源码
+
+```
+if (r.resultTo != null && (launchFlags & Intent.FLAG_ACTIVITY_NEW_TASK) != 0
+        && r.resultTo.task.stack != null) {
+    // For whatever reason this activity is being launched into a new
+    // task...  yet the caller has requested a result back.  Well, that
+    // is pretty messed up, so instead immediately send back a cancel
+    // and let the new task continue launched as normal without a
+    // dependency on its originator.
+    Slog.w(TAG, "Activity is launching as a new task, so cancelling activity result.");
+    r.resultTo.task.stack.sendActivityResultLocked(-1,
+            r.resultTo, r.resultWho, r.requestCode,
+            Activity.RESULT_CANCELED, null);
+    r.resultTo = null;
+}
+```
+
+上面注释大概就是这个意思：Android认为不同的Task之间对这种要求返回结果的启动方式会产生一些依赖（对Task），所以干脆简单粗暴在跳转前直接返回RESULT_CANCELED结果。
+
+**`startActivityForResult()` 方法造成的问题：**
+
+`startActivityForResult()` 会导致启动模式 `singleInstance` 失效。
+
+如从 `ActivityA` 利用 `startActivityForResult()` 启动 `ActivityB`，`ActivityB` 的启动模式是 `singleInstance`，则 `ActivityB` 会压入 `ActivityA` 的栈顶，并不会新建一个任务栈来存放 `ActivityB`。
+
+**Android 5.0 之前还有很大的问题。**
+
 ## Android 四种启动模式
 `Android` 四大组件中，只有 `Activity` 具有该属性，其他的没有。
 
@@ -124,6 +202,9 @@ onDestroy()方法是在主动调用activity.finish()或者此activity被剔出�
 
 1. 启动模式：`launchMode`
 2. 关联: `taskAffinity`
+3. 启动方式：`startActivity()` 或者 `startActivityForResult()`
+
+**已知：**`startActivityForResult()` 会导致 `singleInstance` 失效。
 
 **备注：**
 
@@ -181,16 +262,19 @@ onDestroy()方法是在主动调用activity.finish()或者此activity被剔出�
 1. `Activity` 存放在那个任务栈中，跟此 `Activity` 所属的进程没有关系，只跟 `launchModel` 和 `taskAffinity` 有关；
 2. 当 `Activity` 的启动模式是 `singleTop` 、 `singleTask` 或者 `singleInstance` 的时候，记得必须要重写其 `onNewIntent()` 方法，并调用 `setIntent()` 方法，覆盖老的 `intent`；因为有时候 `Intent` 对象是通过 `onNewIntent()` 方法传递的，**完整的流程：`onNewIntent()` -> `onRestart()` -> `onStart()` -> `onResume()`**;
 
-###五、Activity 异常销毁
 
-####5.1 什么情况 activity 会被异常销毁？
+###五、onActivityResult() 与 任务栈的关系
+
+##Activity 异常销毁
+
+####1. 什么情况 activity 会被异常销毁？
 
 1. 系统由于内存不足会导致 `Activity` 被销毁；
 2. 改变屏幕方向，`Activity` 会被销毁并重建；
 3. 改变设备语言设定, 键盘弹出等。
 
 
-####5.2 onSaveInstanceState() 和 onRestoreInstanceState() 方法
+####2. onSaveInstanceState() 和 onRestoreInstanceState() 方法
 
 ```
 /**
@@ -229,7 +313,7 @@ protected void onRestoreInstanceState(@NonNull Bundle savedInstanceState) {
 
 **`onSaveInstanceState()` 方法和 `onRestoreInstanceState()` 方法不是成对调用的。**
 
-####5.2.1 onSaveInstanceState() 方法的调用时机
+####2.1 onSaveInstanceState() 方法的调用时机
 
 `onSaveInstanceState()` 的调用遵循一个重要原则，当存在系统 **“未经你的许可”** 就销毁`activity`的**可能**，则 `onSaveInstanceState()` 会被系统调用。
 
@@ -247,7 +331,7 @@ protected void onRestoreInstanceState(@NonNull Bundle savedInstanceState) {
 
 `onSaveInstanceState()` 的调用时机经常发生在 `onPause()` 或 `onStop()` 方法之前；经测试，`onSaveInstanceState()` 方法发生在 `onPause()` 方法之后，`onStop()` 方法之前。
 
-####5.2.2 onRestoreIntanceState() 方法的调用时机
+####2.2 onRestoreIntanceState() 方法的调用时机
 
 `onRestoreInstanceState()` 被调用的前提条件是: **在未经你的许可下，`activity` 确实被系统销毁了。**
 
@@ -257,7 +341,7 @@ protected void onRestoreInstanceState(@NonNull Bundle savedInstanceState) {
 
 **例2：**按 `home` 键退出，立即再回到该 `activity`，此时只会调用 `onSaveInstanceState()` 方法，不会调用 `onRestoreInstanceState()` 方法。
 
-####5.3 FragmentActivity#onSaveInstanceState() 方法的实现
+####3. FragmentActivity#onSaveInstanceState() 方法的实现
 
 ```
 /**
@@ -298,7 +382,7 @@ protected void onCreate(@Nullable Bundle savedInstanceState) {
 }
 ```
 
-####5.4 View 的状态也是会被保存的
+####4. View 的状态也是会被保存的
 
 `Activity` 在调用 `onSaveInstanceState()` 的时候，也会调用 `View#onSaveInstanceState()` 对 `View` 的状态进行保存，在 `Activity#onRestoreInstanceState()` 方法中也会调用 `View#onRestoreInstanceState()` 方法。
 
