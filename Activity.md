@@ -167,6 +167,8 @@ onDestroy()方法是在主动调用activity.finish()或者此activity被剔出�
 
 此时从 `ActivityB` 返回 `ActivityA` 的时候，就不会调用 `A.onActivityResult()` 方法来。
 
+**其实此时 `ActivityA` 和 `ActivityB` 也可能是在同一个任务栈中。**
+
 **原因：**可以查看 `ActivityStackSupervisor.java` 的源码
 
 ```
