@@ -297,3 +297,61 @@ try {
 `ContentProviderOperation` 是采用 `Builder` 的构建方式的，具体方法可以查看源码。
 
 大概是这么用，目前还没用过。
+
+###八、其他
+
+**Q1:**  可以在 `ContentProvider#onCreate()` 方法中直接利用 `ContentResolver` 访问 `ContentProvider` 吗？无论该 `ContentProvider` 在哪个进程。
+
+
+```
+@Override
+public boolean onCreate() {
+    Log.e(TAG, "onCreate(), process: " + android.os.Process.myPid());
+    Bundle bundle = ToolApplication.getContext().getContentResolver().call(OtherProcessProvider.createRemoteConfigContentUri(), "rango_r", null, null);
+    return true;
+}
+```
+
+**A1:** 不能。
+
+如果强行在 `ContentProvider#onCreate()` 方法中利用 `ContentResolver` 访问 `ContentProvider`，则会导致 `onCreate()` 一直调用，知道发生 `StackOverflowError` 错误，如下：
+
+```
+2020-05-09 15:50:09.311 23860-23860/? E/OtherProcessProvider: onCreate(), process: 23860
+2020-05-09 15:50:09.369 23860-23860/? E/OtherProcessProvider: onCreate(), process: 23860
+2020-05-09 15:50:09.370 23860-23860/? E/OtherProcessProvider: onCreate(), process: 23860
+2020-05-09 15:50:09.379 23860-23860/? E/OtherProcessProvider: onCreate(), process: 23860
+2020-05-09 15:50:09.380 23860-23860/? E/OtherProcessProvider: onCreate(), process: 23860
+
+......
+
+2020-05-09 15:50:11.451 23860-23860/rango.tool.androidtool:other E/AndroidRuntime: FATAL EXCEPTION: main
+    Process: rango.tool.androidtool:other, PID: 23860
+    java.lang.StackOverflowError: stack size 8MB
+        at android.content.ContentProvider.<init>(ContentProvider.java:128)
+        at rango.tool.androidtool.provider.OtherProcessProvider.<init>(OtherProcessProvider.java:15)
+        at java.lang.Class.newInstance(Native Method)
+        at android.app.ActivityThread.installProvider(ActivityThread.java:6856)
+        at android.app.ActivityThread.acquireProvider(ActivityThread.java:6469)
+```
+
+**猜测：** 当在 `ContentProvider#onCreate()` 方法中利用 `ContentResolver` 访问 `ContentProvider` 时，系统认为该 `ContentProvider` 不存在，所以就会再次创建一个 `ContentProvider` 实例，因此就会一直创建该 `ContentProvider` 的实例，直到栈溢出。
+
+**解决方案：**
+
+```
+@Override
+public boolean onCreate() {
+    Log.e(TAG, "onCreate(), process: " + android.os.Process.myPid());
+    new Handler().post(new Runnable() {
+        @Override
+        public void run() {
+            Bundle bundle = ToolApplication.getContext().getContentResolver().call(OtherProcessProvider.createRemoteConfigContentUri(), "rango_r", null, null);
+        }
+    });
+    return true;
+}
+```
+
+如上所示，利用 `Handler` 把访问 `ContentProvider` 的操作放在主线程的消息队列的末尾。主要是为了保证上一个 `ContentProvider` 实例创建完成。
+
