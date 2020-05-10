@@ -1017,3 +1017,18 @@ public void onViewRecycled(@NonNull ViewWrapper<BaseItemData, BaseItemView> hold
 **在 `Adapter#onBindViewHolder()` 方法中调用 `onRestoreInstanceState()` 方法：**
 
 在上述例子上，是在 `ListNestItemView#refreshUI()` 方法中调用的，其实 `refreshUI()` 方法就是在 `Adapter#onBindViewHolder()` 方法中调用的。**此时也可以根据一些条件，看是否需要恢复。**
+
+###五、其他
+
+####5.1 消除系统自带的边界效果
+
+`RecyclerView` 自带边界效果，即当滑不动的时候，会有一个滑不动的效果。
+
+**消除方式：**
+
+在 `xml` 中 `RecyclerView` 节点下加如下属性：
+
+```
+android:overScrollMode="never"
+```
+
