@@ -375,6 +375,37 @@ recyclerAdapter.append(items);
 ```
 `BaseItemType` 用于判断创建哪种 `View`，因为在一个 `RecyclerView` 中可能存在多种 `View` 的 `item`。
 
+`Adapter` 也是可以监听到各种 `notify` 操作，**利用 `Adapter#registerAdapterDataObserver()` 方法，**如下：
+
+```
+recyclerAdapter.registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
+    @Override
+    public void onChanged() {
+        super.onChanged();
+    }
+    @Override
+    public void onItemRangeChanged(int positionStart, int itemCount) {
+        super.onItemRangeChanged(positionStart, itemCount);
+    }
+    @Override
+    public void onItemRangeChanged(int positionStart, int itemCount, @Nullable Object payload) {
+        super.onItemRangeChanged(positionStart, itemCount, payload);
+    }
+    @Override
+    public void onItemRangeInserted(int positionStart, int itemCount) {
+        super.onItemRangeInserted(positionStart, itemCount);
+    }
+    @Override
+    public void onItemRangeRemoved(int positionStart, int itemCount) {
+        super.onItemRangeRemoved(positionStart, itemCount);
+    }
+    @Override
+    public void onItemRangeMoved(int fromPosition, int toPosition, int itemCount) {
+        super.onItemRangeMoved(fromPosition, toPosition, itemCount);
+    }
+});
+```
+
 ###二、RecyclerView 的复用与回收
 
 [基于场景分析 RecyclerView 的复用与回收机制](https://www.cnblogs.com/dasusu/p/7746946.html)
@@ -792,41 +823,197 @@ recyclerView.getRecycledViewPool().setMaxRecycledViews(int viewType, int max);
 
 **因此设置 `click` 事件不要放在 `Adapter#onBindViewHolder()` 中，在 `Adapter#onCreateViewHolder()` 的时候，即`itemView` 被创建的时候，就可以设置 `click` 事件。**
 
-还有一种方法
-
-
-###二、
-
-###三、RecyclerView的优化
-
-####1. 降低`item`的布局层次
-
-尽可能使用`ConstraintLayout`代替原有的`Layout`。
-
-####2. 去除冗余的`setItemOnClick`事件
-
-一般情况下，`click`事件是在`onBindViewHolder()`中绑定的，而`click`事件都会创建一个匿名内部类实现，`onBindViewHolder()`在`item`进入屏幕时调用（除去`cached`缓存的），这就会导致`RecyclerView`快速滑动时创建大量匿名内部类对象，**所以这是一种不可取的方法。**
-
-**正确的做法：**
-
-`ViewHolder`由于缓存机制的存在它创建的个数是一定的，所以和它绑定的`setItemOnClick`对象也是一定的。即在`onCreateViewHolder()`方法中实现`click`事件。
-
-也可以通过`RecyclerView#addOnItemTouchListener()`实现`Click`事件。
-
-####3. 复用pool缓存
-
-这种只有在`RecyclerView`嵌套`RecyclerView`的情况下，此优化方式才有效。
-
-####4. 保存嵌套`RecyclerView`的滑动状态
-
-在`LayoutManager`中有`onRestoreInstanceState()`和`onSaveInstanceState()`方法，因此在对应的`LayoutManager`中重写这两个方法就行。
-
-####5. 视情况设置ItemAnimator动画
-
-在开启`item`动画的情况下会使`RecyclerView`额外处理很多的逻辑判断，所以在不需要`Item`动画的情况下，关闭`Item`动画，方法如下：
+还有一种方法就是利用 `RecyclerView#addOnItemTouchListener()` 方法，如下：
 
 ```
-RecyclerView#setItemAnimator(null);
+recyclerView.addOnItemTouchListener(new RecyclerView.OnItemTouchListener() {
+    @Override
+    public boolean onInterceptTouchEvent(RecyclerView rv, MotionEvent e) {
+        return false;
+    }
+    @Override
+    public void onTouchEvent(RecyclerView rv, MotionEvent e) {
+        if (e.getAction() != MotionEvent.ACTION_UP) {
+            return;
+        }
+        View child = rv.findChildViewUnder(e.getX(), e.getY());
+        RecyclerView.ViewHolder holder = rv.getChildViewHolder(child);
+        int position = holder.getAdapterPosition();
+        //todo 处理点击事件
+    }
+    @Override
+    public void onRequestDisallowInterceptTouchEvent(boolean disallowIntercept) {
+    }
+});
 ```
 
-####6. 
+在 	`onTouchEvent()` 方法可以处理点击事件，对应的 `View`、`ViewHolder`、`position` 都已获得。
+
+####3.2.3 手动设置缓存大小
+
+1. 通过 `RecyclerView#setItemViewCacheSize(int size)` 方法设置 `mCachedViews` 的大小；
+2. 通过 `RecyclerView#getRecycledViewPool()#setMaxRecycledViews(int viewType, int max)` 方法设置 `RecycledViewPool` 的大小。
+
+####3.2.4 setHasFixedSize
+
+此方案仅适用于 `RecyclerView` 的大小还不满一屏的情况下。
+
+`RecyclerView#setHasFixedSize()` 方法，目的是是否固定 `RecyclerView` 的大小，从而减少 `RecyclerView` 的测量次数，以提供性能。
+
+当 `RecyclerView` 是一个垂直布局时，且 `height` 属性是 `wrap_content`，此时通过 `Adapter#notify...` 方法添加或者删除 `item` 时，如果没有设置 `setHasFixedSize()`，则 `RecyclerView` 的高度会改变，即会再次测量 `RecyclerView`；如果 `setHasFixedSize(true)`，则 `RecyclerView` 就不会测量了，前后高度一样。
+
+####3.2.5 RecyclerView#swapAdapter()
+
+```
+/**
+ * Swaps the current adapter with the provided one. It is similar to
+ * {@link #setAdapter(Adapter)} but assumes existing adapter and the new adapter uses the same
+ * {@link ViewHolder} and does not clear the RecycledViewPool.
+ * <p>
+ * Note that it still calls onAdapterChanged callbacks.
+ *
+ * @param adapter The new adapter to set, or null to set no adapter.
+ * @param removeAndRecycleExistingViews If set to true, RecyclerView will recycle all existing
+ *                                      Views. If adapters have stable ids and/or you want to
+ *                                      animate the disappearing views, you may prefer to set
+ *                                      this to false.
+ * @see #setAdapter(Adapter)
+ */
+public void swapAdapter(Adapter adapter, boolean removeAndRecycleExistingViews) {
+    // bail out if layout is frozen
+    setLayoutFrozen(false);
+    setAdapterInternal(adapter, true, removeAndRecycleExistingViews);
+    processDataSetCompletelyChanged(true);
+    requestLayout();
+}
+```
+
+`swapAdapter()` 与 `setAdapter()` 相比，`swapAdapter()` 会控制要不要清空当前已经缓存的 `ViewHolder`，而 `serAdapter()` 则是直接清空。
+
+`swapAdapter()` 只有在数据源很相似的情况下才起作用。
+
+一般没有什么用，很少用到。
+
+####3.2.6 ViewHolder#getAdapterPosition() 和 ViewHolder#getLayoutPosition()
+
+此二者都是为了获得 `holder` 对应的 `position` 位置的，但是 `getAdapterPosition()` 则更及时，而 `getLayoutPosition()` 则需要下一帧才能获取到正确的值。
+
+**猜测：**当更新数据后，`getLayoutPosition()` 需要等到 `View` 重新绘制后，才能得到正确的值，而 `getAdapterPosition()` 不需要等待。
+
+所以一般使用 `getAdapterPosition()` 就肯定没错了。但是 `getAdapterPosition()` 可能会返回 `-1`，需要保护一下。
+
+###四、RecyclerView 嵌套
+
+####4.1 相同方向的两个 RecyclerView 嵌套
+
+？？？？
+
+####4.2 不同方向的两个 `RecyclerView` 潜逃
+
+不同方向的两个 `RecyclerView` 嵌套时，并不会发生滑动冲突，也不需要特殊处理。
+
+内层的 `RecyclerView` 作为外层 `RecyclerView` 的 `item` 就可以了。
+
+####4.3 遇到的问题
+
+```
+public class ListNestItemView extends BaseItemView {
+
+    private RecyclerView recyclerView;
+    private MyRecyclerAdapter recyclerAdapter;
+    private LinearLayoutManager linearLayoutManager;
+
+    private Parcelable parcelable;
+
+    private int size;
+
+    public ListNestItemView(Context context) {
+        super(context);
+
+        LayoutInflater.from(context).inflate(R.layout.list_nest_item_layout, this);
+
+        initView();
+    }
+
+    private void initView() {
+
+        recyclerView = findViewById(R.id.nest_recycler_view);
+
+        linearLayoutManager = new LinearLayoutManager(getContext(), LinearLayoutManager.HORIZONTAL, false);
+        recyclerView.setLayoutManager(linearLayoutManager);
+
+        recyclerAdapter = new MyRecyclerAdapter();
+        recyclerView.setAdapter(recyclerAdapter);
+
+    }
+
+    @Override
+    protected void refreshUI() {
+
+        if (mData == null || mData.getData() == null) {
+            return;
+        }
+
+        size = (int) mData.getData();
+
+        recyclerAdapter.update(getTestData(size));
+
+        restoreInstanceState();
+    }
+
+    private List<BaseItemData> getTestData(int size) {
+        List<BaseItemData> dataList = new ArrayList<>();
+        for (int i = 0; i < size; i++) {
+            dataList.add(new BaseItemData("nest - " + i, BaseItemType.TYPE_LIST_IMAGE));
+        }
+        return dataList;
+    }
+
+    @Override
+    public void onViewRemoved(View child) {
+        super.onViewRemoved(child);
+    }
+
+    public void saveInstanceState() {
+        parcelable = linearLayoutManager.onSaveInstanceState();
+    }
+
+    private void restoreInstanceState() {
+        if (parcelable != null) {
+            linearLayoutManager.onRestoreInstanceState(parcelable);
+        }
+    }
+
+}
+```
+
+该 `View` 就是嵌套在外层 `RecyclerView` 中的内层 `RecyclerView`。
+
+**位置问题：**
+
+当内层 `RecyclerView` 滑出屏幕后，被回收后，再次滑回来时，内层 `RecyclerView` 的内容又从 `item-0` 开始了，并没有恢复上次滑出时的位置。
+
+**解决方案：**
+
+`LayoutManager` 提供了 `onSaveInstanceState()` 和 `onRestoreInstanceState()` 方法， 这两个方法会在 `RecyclerView` 中对应的 `onSaveInstanceState()` 和 `onRestoreInstanceState()` 方法中调用，我们也可以主动调用。
+
+`onSaveInstanceState()` 方法已经把位置等相关信息的逻辑写好了，我们只需要在该 `ViewHolder` 被回收的时候调用该方法，获取 `Parcelable` 对象，然后保存在内存中；然后在滑回来的时候，即 `Adapter#onBindViewHolder()` 中适到的时机调用 `onRestoreInstanceState()` 方法即可。如下：
+
+**在 `Adapter#onViewRecycled()` 方法中调用 `onSaveInstanceState()` 方法：**
+
+```
+@Override
+public void onViewRecycled(@NonNull ViewWrapper<BaseItemData, BaseItemView> holder) {
+    if (holder.getItemViewType() == BaseItemType.TYPE_LIST_NEST) {
+        ((ListNestItemView) holder.getView()).saveInstanceState();
+    }
+}
+```
+
+先是判断类型，然后获取到对应的 `View`，然后再通过该 `View` 调用其 `RecyclerView` 中的 `LayoutManager` 的 `onSaveInstanceState()` 方法。详细可看上述 `ListNestItemView`。
+
+调用 `onSaveInstanceState()` 方法的作用就是获取到 `Parcelable` 对象，并保存在内存中，便于之后恢复状态信息。
+
+**在 `Adapter#onBindViewHolder()` 方法中调用 `onRestoreInstanceState()` 方法：**
+
+在上述例子上，是在 `ListNestItemView#refreshUI()` 方法中调用的，其实 `refreshUI()` 方法就是在 `Adapter#onBindViewHolder()` 方法中调用的。**此时也可以根据一些条件，看是否需要恢复。**
