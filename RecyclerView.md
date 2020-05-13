@@ -1,7 +1,5 @@
 ##RecyclerView
 
-[参考](https://mp.weixin.qq.com/s/Qey-3JDdKYG04mo9WeBZ2g)
-
 ###一、RecyclerView的使用
 
 [RecyclerView 使用完全解析](https://blog.csdn.net/lmj623565791/article/details/45059587)
@@ -771,6 +769,8 @@ recyclerView.setRecyclerListener(new RecyclerView.RecyclerListener() {
 
 ###三、RecyclerView的优化
 
+[看完感觉我RecyclerView白学了](https://mp.weixin.qq.com/s/Qey-3JDdKYG04mo9WeBZ2g)
+
 `RecyclerView` 的优化分为两部分，`RecyclerView` 自带的系统优化和通过代码实现的手动优化。
 
 ####3.1 RecyclerView 自带的系统优化
@@ -1018,9 +1018,80 @@ public void onViewRecycled(@NonNull ViewWrapper<BaseItemData, BaseItemView> hold
 
 在上述例子上，是在 `ListNestItemView#refreshUI()` 方法中调用的，其实 `refreshUI()` 方法就是在 `Adapter#onBindViewHolder()` 方法中调用的。**此时也可以根据一些条件，看是否需要恢复。**
 
-###五、其他
+###五、RecyclerView 下拉刷新与上拉加载
 
-####5.1 消除系统自带的边界效果
+####5.1 利用 SwipeRefreshLayout 实现下拉刷新
+
+**1. 在布局文件中，添加 `SwipeRefreshLayout`:**
+
+```
+<android.support.v4.widget.SwipeRefreshLayout
+    android:id="@+id/swipe_refresh_layout"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    
+    <android.support.v7.widget.RecyclerView
+        android:id="@+id/recycler_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#a6a6a6"
+        android:overScrollMode="never" />
+        
+</android.support.v4.widget.SwipeRefreshLayout>
+```
+
+**2. 设置 SwipeRefreshLayout 属性：**
+
+```
+swipeRefreshLayout = view.findViewById(R.id.swipe_refresh_layout);
+
+//1. 设置圈圈的偏移量，从哪儿移动到哪儿，是否需要缩放
+swipeRefreshLayout.setProgressViewOffset(true, ScreenUtils.dp2px(10), ScreenUtils.dp2px(60));
+
+//2. 设置开始刷新的偏移量
+swipeRefreshLayout.setDistanceToTriggerSync(ScreenUtils.dp2px(30));
+
+//3. 设置圈圈的大小，有两种：LARGE 和 DEFAULT
+swipeRefreshLayout.setSize(SwipeRefreshLayout.LARGE);
+
+//4. 设置圈圈的颜色，是按顺序的，可以循环变换，个数似乎是没有限制，请求很快的话，设置太多的颜色是没有必要的
+swipeRefreshLayout.setColorSchemeResources(
+        R.color.red,
+        R.color.blue,
+        R.color.gray,
+        R.color.yellow,
+        R.color.green
+);
+
+//5. 设置圈圈的背景颜色
+swipeRefreshLayout.setProgressBackgroundColorSchemeResource(R.color.black);
+
+//6. 监听刷新动作
+swipeRefreshLayout.setOnRefreshListener(new SwipeRefreshLayout.OnRefreshListener() {
+    @Override
+    public void onRefresh() {
+        Log.e("rango", "refresh ....");
+        Worker.postMain(new Runnable() {
+            @Override
+            public void run() {
+            
+                //7. 取消刷新圈圈
+                swipeRefreshLayout.setRefreshing(false);
+            }
+        },5000);
+    }
+});
+```
+
+如上述注释，有 7 个关键方法。
+
+官方提供的 `SwipeRefreshLayout` 只提供了一种样式（转圈圈），所以在特殊情况下，不能满足需求，因此需要自定义下拉刷新。
+
+####5. 自定义下拉刷新
+
+##其他
+
+####1. 消除系统自带的边界效果
 
 `RecyclerView` 自带边界效果，即当滑不动的时候，会有一个滑不动的效果。
 
