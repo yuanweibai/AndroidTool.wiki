@@ -206,6 +206,35 @@ private static class ListRecyclerViewDivider extends RecyclerView.ItemDecoration
 
 `LinearLayoutManager` 和 `StaggeredGridLayoutManager` 都是直接继承 `RecyclerView.LayoutManager` 的，而 `GridLayoutManager` 是直接继承 `LinearLayoutManager` 的。
 
+**`GridLayoutManager` 占据一行的方法：**
+
+需要通过 `RecyclerView` 获取到 `GridLayoutManager`，如下：
+
+```
+RecyclerView.LayoutManager layoutManager = recyclerView.getLayoutManager();
+if (layoutManager instanceof GridLayoutManager) {
+    ((GridLayoutManager) layoutManager).setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
+        @Override
+        public int getSpanSize(int position) {
+            return BaseItemType.TYPE_LIST_FOOTER == getItemViewType(position) ? ((GridLayoutManager) layoutManager).getSpanCount() : 1;
+        }
+    });
+}
+```
+
+**`StaggeredGridLayoutManager` 占据一行的方法：**
+
+通过 `ViewHolder` 获取到 `itemView`，然后再通过 `itemView` 获取到 `StaggeredGridLayoutManager.LayoutParams`，如下：
+
+```
+if (holder.getItemViewType() == BaseItemType.TYPE_LIST_FOOTER) {
+    ViewGroup.LayoutParams params = holder.getView().getLayoutParams();
+    if (params instanceof StaggeredGridLayoutManager.LayoutParams) {
+        ((StaggeredGridLayoutManager.LayoutParams) params).setFullSpan(true);
+    }
+}
+```
+
 ####1.4 ItemAnimator
 
 系统提供了 `RecyclerView.ItemAnimator` 类来实现 `item` 的动画，系统还提供了一个抽象类 `SimpleItemAnimator` 继承了 `RecyclerView.ItemAnimator`。我们可以继承 `SimpleItemAnimator` 来实现自己的动画。
@@ -1018,7 +1047,7 @@ public void onViewRecycled(@NonNull ViewWrapper<BaseItemData, BaseItemView> hold
 
 在上述例子上，是在 `ListNestItemView#refreshUI()` 方法中调用的，其实 `refreshUI()` 方法就是在 `Adapter#onBindViewHolder()` 方法中调用的。**此时也可以根据一些条件，看是否需要恢复。**
 
-###五、RecyclerView 下拉刷新与上拉加载
+###五、RecyclerView 下拉刷新与加载更多
 
 ####5.1 利用 SwipeRefreshLayout 实现下拉刷新
 
@@ -1087,7 +1116,557 @@ swipeRefreshLayout.setOnRefreshListener(new SwipeRefreshLayout.OnRefreshListener
 
 官方提供的 `SwipeRefreshLayout` 只提供了一种样式（转圈圈），所以在特殊情况下，不能满足需求，因此需要自定义下拉刷新。
 
-####5. 自定义下拉刷新
+####5.2 自定义下拉刷新
+
+
+```
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <rango.tool.androidtool.list.RecyclerHeaderView
+        android:id="@+id/header_view"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <android.support.v7.widget.RecyclerView
+        android:id="@+id/recycler_view"
+        android:layout_width="match_parent"
+        android:overScrollMode="never"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+</LinearLayout>
+```
+
+**实现原理：**
+
+如上所示，外层 `LinearLayout` 有两个子 `View`: `RecyclerHeaderView` 和 `RecyclerView`；
+
+`RecylerViewHeaderView` 是自定义的 `View`，如下：
+
+```
+public class RecyclerHeaderView extends FrameLayout {
+
+    private HeaderView headerView;
+
+    public RecyclerHeaderView(@NonNull Context context) {
+        this(context, null);
+    }
+
+    public RecyclerHeaderView(@NonNull Context context, @Nullable AttributeSet attrs) {
+        this(context, attrs, 0);
+    }
+
+    public RecyclerHeaderView(@NonNull Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
+        super(context, attrs, defStyleAttr);
+    }
+
+    public void setHeaderView(HeaderView headerView) {
+        this.headerView = headerView;
+    }
+
+    public void onPullToRefresh() {
+        if (headerView != null) {
+            headerView.setMsgText("下拉刷新");
+        }
+    }
+
+    public void onReleaseToRefresh() {
+        if (headerView != null) {
+            headerView.setMsgText("释放刷新");
+        }
+    }
+
+    public void onRefreshing() {
+        if (headerView != null) {
+            headerView.setMsgText("正在刷新");
+        }
+    }
+
+    public void onRefreshed() {
+        if (headerView != null) {
+            headerView.setMsgText("刷新完成");
+        }
+    }
+}
+```
+主要是根据不同的刷新状态来更新UI。
+
+然后再自定义一个 `RefreshRecyclerView`，继承 `LinearLayout`，在此 `RefreshRecyclerView` 中加载上述 `xml` 文件。在 `RefreshRecyclerView` 中拦截事件，从而控制 `RecyclerHeaderView` 的 `topMargin` 来实现下拉刷新功能。
+
+**拦截事件的条件：**
+
+1. 第一个 `item` 完全显示；
+2. 向下滑动；
+3. 此时没有刷新。
+
+**`RefreshRecyclerView` 如下：**
+
+```
+public class RefreshRecyclerView extends LinearLayout {
+
+    private static final int DEFAULT_POSITION_BACK = 3;
+
+    private RecyclerHeaderView headerView;
+    private RecyclerView recyclerView;
+    private MyRecyclerAdapter recyclerAdapter;
+    private RecyclerView.LayoutManager layoutManager;
+
+    private int headerViewHeight;
+    private ValueAnimator currentRunningAnimator;
+
+    private float downY;
+
+    private RefreshStatus refreshStatus = RefreshStatus.NONE;
+
+    private int distanceToRefresh;
+    private int positionBackToLoadMore = DEFAULT_POSITION_BACK;
+
+    private boolean isLoadingMore = false;
+
+    private OnRefreshListener onRefreshListener;
+
+    public RefreshRecyclerView(Context context) {
+        this(context, null);
+    }
+
+    public RefreshRecyclerView(Context context, @Nullable AttributeSet attrs) {
+        this(context, attrs, 0);
+    }
+
+    public RefreshRecyclerView(Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
+        super(context, attrs, defStyleAttr);
+        setOrientation(LinearLayout.VERTICAL);
+
+        LayoutInflater.from(context).inflate(R.layout.refresh_recycler_view_layout, this);
+
+        initView();
+    }
+
+    public void setDistanceToRefresh(int distance) {
+        this.distanceToRefresh = distance;
+    }
+
+    public void setPositionBackToLoadMore(int positionBack) {
+        if (positionBack < 0) {
+            throw new IllegalStateException("positionBack could not smaller than 0!!!");
+        }
+        this.positionBackToLoadMore = positionBack;
+    }
+
+    public void setOnRefreshListener(OnRefreshListener refreshListener) {
+        this.onRefreshListener = refreshListener;
+    }
+
+    @Override
+    public boolean onInterceptTouchEvent(MotionEvent e) {
+        switch (e.getAction()) {
+            case MotionEvent.ACTION_DOWN:
+                downY = e.getRawY();
+                break;
+            case MotionEvent.ACTION_MOVE:
+                if (isIntercept(e)) {
+                    return true;
+                }
+                break;
+        }
+        return super.onInterceptTouchEvent(e);
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    @Override
+    public boolean onTouchEvent(MotionEvent e) {
+        switch (e.getAction()) {
+            case MotionEvent.ACTION_MOVE:
+                if (onMove(e)) {
+                    return true;
+                }
+                break;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+                onUp();
+                break;
+        }
+        return super.onTouchEvent(e);
+    }
+
+    private boolean isIntercept(MotionEvent event) {
+        if (refreshStatus == RefreshStatus.REFRESHING) {
+            return false;
+        }
+        float moveY = event.getRawY();
+        float disY = moveY - downY;
+        return (isFirstItemVisible() && disY > 0);
+    }
+
+    private boolean onMove(MotionEvent event) {
+        if (!isFirstItemVisible()) {
+            return false;
+        }
+
+        if (refreshStatus == RefreshStatus.REFRESHING
+                || currentRunningAnimator != null) {
+            return true;
+        }
+
+        if (isReadyToRefresh()) {
+            if (refreshStatus != RefreshStatus.RELEASE_TO_REFRESH) {
+                refreshStatus = RefreshStatus.RELEASE_TO_REFRESH;
+                onPullToRefresh();
+            }
+        } else {
+            if (refreshStatus != RefreshStatus.PULL_TO_REFRESH) {
+                refreshStatus = RefreshStatus.PULL_TO_REFRESH;
+                onReleaseToRefresh();
+            }
+        }
+
+        float moveY = event.getRawY();
+        int disY = (int) (moveY - downY);
+        moveHeaderView(disY);
+
+        return true;
+    }
+
+    private boolean isReadyToRefresh() {
+        return Math.abs(getHeaderViewTopMargin() - getHeaderViewDefaultTopMargin()) >= distanceToRefresh;
+    }
+
+    private void onUp() {
+        if (currentRunningAnimator != null) {
+            return;
+        }
+        if (isReadyToRefresh()) {
+            moveToRefreshPositionWithAnim();
+        } else {
+            resetHeaderViewWithAnim();
+        }
+    }
+
+    private void onPullToRefresh() {
+        headerView.onReleaseToRefresh();
+    }
+
+    private void onReleaseToRefresh() {
+        headerView.onPullToRefresh();
+    }
+
+    private void onRefreshing() {
+        headerView.onRefreshing();
+
+        if (onRefreshListener != null) {
+            onRefreshListener.onRefresh();
+        }
+    }
+
+    public void onRefreshed() {
+        headerView.onRefreshed();
+        resetHeaderViewWithAnim();
+        refreshStatus = RefreshStatus.NONE;
+    }
+
+    public void onLoadMoreFinished() {
+        isLoadingMore = false;
+        recyclerAdapter.remove(recyclerAdapter.getItemCount() - 1);
+    }
+
+    private void moveToRefreshPositionWithAnim() {
+        int currentTopMargin = getHeaderViewTopMargin();
+        int purposeTopMargin = 0;
+
+        long duration = getDuration(Math.abs(purposeTopMargin - currentTopMargin));
+
+        cancelRunningAnimator();
+
+        currentRunningAnimator = ValueAnimator.ofInt(currentTopMargin, purposeTopMargin);
+        currentRunningAnimator.addUpdateListener(animation -> {
+            int value = (int) animation.getAnimatedValue();
+            setHeaderViewTopMargin(value);
+        });
+        currentRunningAnimator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (refreshStatus != RefreshStatus.REFRESHING) {
+                    refreshStatus = RefreshStatus.REFRESHING;
+                    onRefreshing();
+                }
+
+                currentRunningAnimator = null;
+            }
+        });
+        currentRunningAnimator.setDuration(duration);
+        currentRunningAnimator.start();
+    }
+
+    private void cancelRunningAnimator() {
+        if (currentRunningAnimator != null) {
+            currentRunningAnimator.cancel();
+            currentRunningAnimator = null;
+        }
+    }
+
+    private void resetHeaderViewWithAnim() {
+        int currentTopMargin = getHeaderViewTopMargin();
+        int defaultTopMargin = getHeaderViewDefaultTopMargin();
+        long duration = getDuration(Math.abs(defaultTopMargin - currentTopMargin));
+
+        cancelRunningAnimator();
+
+        currentRunningAnimator = ValueAnimator.ofInt(currentTopMargin, defaultTopMargin);
+        currentRunningAnimator.addUpdateListener(animation -> {
+            int value = (int) animation.getAnimatedValue();
+            setHeaderViewTopMargin(value);
+        });
+        currentRunningAnimator.setDuration(duration);
+
+        currentRunningAnimator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                currentRunningAnimator = null;
+            }
+        });
+
+        currentRunningAnimator.start();
+    }
+
+    private long getDuration(int distance) {
+        return (long) (distance / (float) ScreenUtils.getScreenHeightPx() * 2000);
+    }
+
+    private boolean isFirstItemVisible() {
+        return findFirstCompletelyVisibleItemPosition() == 0;
+    }
+
+
+    private void initView() {
+        headerView = findViewById(R.id.header_view);
+        recyclerView = findViewById(R.id.recycler_view);
+        recyclerView.setHasFixedSize(true);
+
+        recyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrollStateChanged(RecyclerView recyclerView, int newState) {
+
+                if (isLoadingMore) {
+                    return;
+                }
+
+                if (isCouldLoadMore()) {
+                    addFooterItem();
+                    isLoadingMore = true;
+                    if (onRefreshListener != null) {
+                        onRefreshListener.onLoadMore();
+                    }
+                }
+            }
+        });
+    }
+
+    @SuppressWarnings("unchecked")
+    private void addFooterItem() {
+        if (recyclerAdapter != null) {
+            boolean isLastVisible = isLastItemCompletelyVisible();
+            BaseItemData footerData = new BaseItemData(0, BaseItemType.TYPE_LIST_FOOTER);
+            recyclerAdapter.append(footerData);
+            if (isLastVisible) {
+                scrollToPosition(recyclerAdapter.getItemCount() - 1);
+            }
+        }
+    }
+
+    private boolean isCouldLoadMore() {
+        int lastVisiblePosition = findLastVisibleItemPosition();
+        return lastVisiblePosition >= getLastPosition() - positionBackToLoadMore;
+    }
+
+    private int getLastPosition() {
+        return layoutManager.getItemCount() - 1;
+    }
+
+    private boolean isLastItemCompletelyVisible() {
+        return findLastCompletelyVisibleItemPosition() == getLastPosition();
+    }
+
+    private int findFirstCompletelyVisibleItemPosition() {
+        if (layoutManager instanceof LinearLayoutManager) {
+            return ((LinearLayoutManager) layoutManager).findFirstCompletelyVisibleItemPosition();
+        } else if (layoutManager instanceof StaggeredGridLayoutManager) {
+            int[] positionArray = ((StaggeredGridLayoutManager) layoutManager).findFirstCompletelyVisibleItemPositions(null);
+            return positionArray[0];
+        } else {
+            throw new IllegalStateException("layoutManager is unknown!!!");
+        }
+    }
+
+    private int findLastVisibleItemPosition() {
+        if (layoutManager instanceof LinearLayoutManager) {
+            return ((LinearLayoutManager) layoutManager).findLastVisibleItemPosition();
+        } else if (layoutManager instanceof StaggeredGridLayoutManager) {
+            int[] positionArray = ((StaggeredGridLayoutManager) layoutManager).findLastVisibleItemPositions(null);
+            return positionArray[0];
+        } else {
+            throw new IllegalStateException("layoutManager is unknown!!!");
+        }
+    }
+
+    private int findLastCompletelyVisibleItemPosition() {
+        if (layoutManager instanceof LinearLayoutManager) {
+            return ((LinearLayoutManager) layoutManager).findLastCompletelyVisibleItemPosition();
+        } else if (layoutManager instanceof StaggeredGridLayoutManager) {
+            int[] positionArray = ((StaggeredGridLayoutManager) layoutManager).findLastCompletelyVisibleItemPositions(null);
+            return positionArray[0];
+        } else {
+            throw new IllegalStateException("layoutManager is unknown!!!");
+        }
+    }
+
+    public void setLayoutManager(RecyclerView.LayoutManager layoutManager) {
+        this.layoutManager = layoutManager;
+        if (recyclerView != null) {
+            recyclerView.setLayoutManager(layoutManager);
+        }
+    }
+
+    public void setAdapter(MyRecyclerAdapter adapter) {
+        recyclerAdapter = adapter;
+        if (recyclerView != null) {
+            recyclerView.setAdapter(recyclerAdapter);
+        }
+    }
+
+    public void addItemDecoration(RecyclerView.ItemDecoration decoration) {
+        if (recyclerView != null) {
+            recyclerView.addItemDecoration(decoration);
+        }
+    }
+
+    public void scrollToPosition(int position) {
+        if (recyclerView != null) {
+            recyclerView.scrollToPosition(position);
+        }
+    }
+
+    public void addHeaderView(HeaderView view) {
+        if (headerView != null) {
+            headerView.addView(view);
+
+            headerView.setHeaderView(view);
+            headerView.post(() -> {
+                headerViewHeight = headerView.getHeight();
+                distanceToRefresh = headerViewHeight;
+                setHeaderViewTopMargin(-headerViewHeight);
+            });
+        }
+    }
+
+    private void setHeaderViewTopMargin(int topMargin) {
+        LayoutParams params = (LayoutParams) headerView.getLayoutParams();
+        params.topMargin = topMargin;
+        headerView.setLayoutParams(params);
+    }
+
+    private void moveHeaderView(int disY) {
+        int topMargin = -headerViewHeight + disY;
+        setHeaderViewTopMargin(topMargin);
+    }
+
+    private int getHeaderViewTopMargin() {
+        return ((LayoutParams) headerView.getLayoutParams()).topMargin;
+    }
+
+    private int getHeaderViewDefaultTopMargin() {
+        return -headerViewHeight;
+    }
+
+    private enum RefreshStatus {
+        NONE,
+        PULL_TO_REFRESH,
+        RELEASE_TO_REFRESH,
+        REFRESHING
+    }
+
+    public interface OnRefreshListener {
+        void onRefresh();
+
+        void onLoadMore();
+    }
+}
+```
+
+####5.3 实现加载更多
+
+**【加载更多】**的主要作用就是为了让用户看多更多的数据，一般情况下，在用户无感知的情况下加载更多的数据是最好的方案。
+
+**实现原理：**
+
+监听 `RecyclerView` 的 `OnScrollListener`，当满足加载更多的条件时，在 `RecyclerView` 的末尾添加一个 `item` 用于显示加载更多的UI，称之为 `footerItem`；并同时去请求数据，当加载完成后，先删除最后一个 `item`，然后再添加请求到的数据。
+
+**加载更多的条件：**
+
+1. 屏幕中最后一个完整显示的 `item` 的 `position` 大于指定的 `position`，一般是 `getItemCount() - 1 - N`，代表是滑动到倒数第 `N-1` 个 `item` 的时候触发加载更多。
+
+**`MyRecyclerAdapter`：**
+
+`footerItem` 必须占据一整行，所以 `LayoutManager` 是 `GridLayoutManager` 或者是 `StaggeredGridLayoutManager` 时，需要做特殊处理，如下：
+
+```
+public class MyRecyclerAdapter extends BaseRecyclerViewAdapter<BaseItemData, BaseItemView> {
+
+    private ListGenerator listGenerator;
+
+    public MyRecyclerAdapter() {
+        listGenerator = new ListGenerator();
+    }
+
+    @Override
+    protected BaseItemView onCreateItemView(ViewGroup parent, int viewType) {
+        return listGenerator.createView(parent.getContext(), viewType);
+    }
+
+    @Override
+    public void onAttachedToRecyclerView(@NonNull RecyclerView recyclerView) {
+        RecyclerView.LayoutManager layoutManager = recyclerView.getLayoutManager();
+        if (layoutManager instanceof GridLayoutManager) {
+            ((GridLayoutManager) layoutManager).setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
+                @Override
+                public int getSpanSize(int position) {
+                    return BaseItemType.TYPE_LIST_FOOTER == getItemViewType(position) ? ((GridLayoutManager) layoutManager).getSpanCount() : 1;
+                }
+            });
+        }
+    }
+
+    @Override
+    public void onViewAttachedToWindow(@NonNull ViewWrapper<BaseItemData, BaseItemView> holder) {
+        if (holder.getItemViewType() == BaseItemType.TYPE_LIST_FOOTER) {
+            ViewGroup.LayoutParams params = holder.getView().getLayoutParams();
+            if (params instanceof StaggeredGridLayoutManager.LayoutParams) {
+                ((StaggeredGridLayoutManager.LayoutParams) params).setFullSpan(true);
+            }
+        }
+    }
+
+    @Override
+    public int getItemViewType(int position) {
+        return getItem(position).getType();
+    }
+
+    @Override
+    public void onViewRecycled(@NonNull ViewWrapper<BaseItemData, BaseItemView> holder) {
+
+        if (holder.getItemViewType() == BaseItemType.TYPE_LIST_NEST) {
+            ((ListNestItemView) holder.getView()).saveInstanceState();
+        }
+    }
+}
+```
+
+`MyRecyclerAdapter` 是继承 `BaseRecyclerViewAdapter` 的。
+
+**遇到的问题：**
+
+1. 当在 `item` 之间利用 `ItemDecoration` 添加分割线的时候，要注意不是对最后一个 `item` 禁止偏移量，而是对 `footerItem` 禁止偏移量，要根据类型来判断。
 
 ##其他
 
