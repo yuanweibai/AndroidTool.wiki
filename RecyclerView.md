@@ -937,7 +937,7 @@ public void swapAdapter(Adapter adapter, boolean removeAndRecycleExistingViews) 
 
 ？？？？
 
-####4.2 不同方向的两个 `RecyclerView` 潜逃
+####4.2 不同方向的两个 `RecyclerView` 嵌套
 
 不同方向的两个 `RecyclerView` 嵌套时，并不会发生滑动冲突，也不需要特殊处理。
 
