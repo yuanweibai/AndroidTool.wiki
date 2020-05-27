@@ -265,7 +265,40 @@ if (r.resultTo != null && (launchFlags & Intent.FLAG_ACTIVITY_NEW_TASK) != 0
 2. 当 `Activity` 的启动模式是 `singleTop` 、 `singleTask` 或者 `singleInstance` 的时候，记得必须要重写其 `onNewIntent()` 方法，并调用 `setIntent()` 方法，覆盖老的 `intent`；因为有时候 `Intent` 对象是通过 `onNewIntent()` 方法传递的，**完整的流程：`onNewIntent()` -> `onRestart()` -> `onStart()` -> `onResume()`**;
 
 
-###五、onActivityResult() 与 任务栈的关系
+###五、`startActivityForResult` 失效的情况
+
+```
+Intent intent = new Intent(LaunchMode1Activity.this, LaunchMode3Activity.class);
+intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+startActivityForResult(intent, 1);
+```
+
+利用上述方式启动 `Activity`，会造成 `LaunchMode1Activity#onActivityResult()` 在 `LaunchMode3Activity` 启动过程中就会调用，且 `resultCode` 是 `RESULT_CANCELED`，即`startActivityForResult` 失效。
+
+**原因：**
+
+添加了 `Intent.FLAG_ACTIVITY_NEW_TASK` 后，导致 `LaunchMode1Activity` 与 `LaunchMode3Activity` 不在同一个任务栈中，就会导致 `startActivityForResult` 提前结束，且失效。**即主要原因就是两个 `Activity` 不在同一个任务栈就导致 `startActivityForResult` 失效。**
+
+####那当 `LaunchMode3Activity` 的 `launchMode` 设置成 `singleInstance`，是不是也会导致 `startActiviyForResult` 失效？？？
+
+**实验：** android 6.0.1
+
+```
+<activity android:name=".launchmodel.LaunchMode3Activity"
+    android:launchMode="singleInstance"
+/>
+```
+
+**结论：**
+
+`startActivityForResult` 并不会失效，但是 `singleInstance` 失效了，`LaunchMode1Activity` 与 `LaunchMode3Activity` 在同一个任务栈。
+
+**总结：**
+
+`Intent.FLAG_ACTIVITY_NEW_TASK` 会导致两个 `Activity` 不在同一个任务栈，因此导致 `startActivityForResult` 失效。
+
+`startActivityForResult` 的前提条件是两个 `Activity` 要在同一个任务栈，因此它会导致 `launchMode` 与 `taskAffinity` 失效，即 `singleIntance` 与 `singleTask` 不起作用，尽管设置了 `singleIntance`，两个 `Activity` 仍然在同一个任务栈。
+
 
 ##Activity 异常销毁
 
