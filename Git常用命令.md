@@ -147,6 +147,49 @@ git rm --cached {MOD_NAME}
 
 此方法并不靠谱，并不能把 `.git/modules` 文件夹中对应的子模块文件夹删掉，还有 `.gitmodules` 文件也删不掉。
 
+###四、一个本地仓库对应多个远程仓库
+
+**1. 查看本地仓库对应的远端仓库：**
+
+```
+git remote -v
+```
+
+>origin	https://github.com/mopub/mopub-android-sdk.git (fetch)
+>
+>origin	https://github.com/mopub/mopub-android-sdk.git (push)
+
+**2. 添加新的远程仓库：**
+
+```
+git remote add 060(自己起的名字) https://git.infinigames.cn/060-group/lib_mopub_android.git(仓库地址)
+```
+
+>060	https://git.infinigames.cn/060-group/lib_mopub_android.git (fetch)
+>
+>060	https://git.infinigames.cn/060-group/lib_mopub_android.git (push)
+>
+>origin	https://github.com/mopub/mopub-android-sdk.git (fetch)
+>
+>origin	https://github.com/mopub/mopub-android-sdk.git (push)
+
+**3. 查看本地分支对应的远端分支：**
+
+```
+git branch -vv
+```
+
+>* master 07e05ad [origin/master] Release: version 5.12.0
+
+**4. 修改本地分支对应的远端分支：**
+
+```
+git branch --set-upstream-to=060/master master
+```
+
+>Branch 'master' set up to track remote branch 'master' from '060'.
+
+
 ---------
 ---------
 
@@ -226,3 +269,44 @@ git rm --cached {MOD_NAME}
 ### 三、Git 密钥
 
 [参考](https://www.liuguogy.com/archives/git-bash-connect-failed.html)
+
+
+##遇到过的问题
+
+####1. 拉取或者推送代码时，报错，信息如下：
+```
+[user@hostname ~]$ ssh root@pong
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+@    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @
+@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+IT IS POSSIBLE THAT SOMEONE IS DOING SOMETHING NASTY!
+Someone could be eavesdropping on you right now (man-in-the-middle attack)!
+It is also possible that a host key has just been changed.
+The fingerprint for the RSA key sent by the remote host is
+6e:45:f9:a8:af:38:3d:a1:a5:c7:76:1d:02:f8:77:00.
+Please contact your system administrator.
+Add correct host key in /home/hostname /.ssh/known_hosts to get rid of this message.
+Offending RSA key in /var/lib/sss/pubconf/known_hosts:4
+RSA host key for pong has changed and you have requested strict checking.
+Host key verification failed.
+```
+
+**解决方案：**
+
+上述信息表明 `/.ssh/known_hosts` 文件不行的，即需要更新，更新命令如下：
+
+```
+yuanwei.bai@~> ssh-keygen -R 54.223.155.233
+# Host 54.223.155.233 found: line 1
+/Users/yuanwei.bai/.ssh/known_hosts updated.
+Original contents retained as /Users/yuanwei.bai/.ssh/known_hosts.old
+```
+
+`54.223.155.233` 是项目远程仓库对应的 `IP` 地址，一般我们只能看到一个域名，如：`git.infinigames.cn`，我们只需要在终端中 `ping` 一下就知道 `IP` 地址了，如下：
+
+```
+yuanwei.bai@/etc> ping git.infinigames.cn
+PING git.infinigames.cn (54.223.155.233): 56 data bytes
+64 bytes from 54.223.155.233: icmp_seq=0 ttl=46 time=8.285 ms
+64 bytes from 54.223.155.233: icmp_seq=1 ttl=46 time=7.432 ms
+```

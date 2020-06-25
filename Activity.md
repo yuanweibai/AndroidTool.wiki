@@ -422,3 +422,203 @@ protected void onCreate(@Nullable Bundle savedInstanceState) {
 `Activity` 在调用 `onSaveInstanceState()` 的时候，也会调用 `View#onSaveInstanceState()` 对 `View` 的状态进行保存，在 `Activity#onRestoreInstanceState()` 方法中也会调用 `View#onRestoreInstanceState()` 方法。
 
 **想要保存 `View` 的状态，必须为此 `View` 指定一个 `id`，否则无法保存。且此 `id` 在此 `Activity` 中是唯一的，否则就会被后保存的相同 `id` 的 `View` 的状态覆盖。**
+
+##Activity、WindowManagerService、ViewRootImpl 的关系
+
+参考 Android 9.0 的源码。
+
+####1. 启动 `Activity` 的入口
+
+**`ActivityThread#performLaunchActivity()`:**
+
+```
+private Activity performLaunchActivity(ActivityClientRecord r, Intent customIntent) {=
+    ContextImpl appContext = createBaseContextForActivity(r);
+    Activity activity = null;
+    try {
+        java.lang.ClassLoader cl = appContext.getClassLoader();
+        
+        // 新建一个 activity 对象
+        activity = mInstrumentation.newActivity(
+                cl, component.getClassName(), r.intent);
+    } catch (Exception e) {
+    }
+    try {
+        Application app = r.packageInfo.makeApplication(false, mInstrumentation);
+        if (activity != null) {
+            
+            appContext.setOuterContext(activity);
+            
+            //调用 Activity 的 attach() 方法
+            activity.attach(appContext, this, getInstrumentation(), r.token,
+                    r.ident, app, r.intent, r.activityInfo, title, r.parent,
+                    r.embeddedID, r.lastNonConfigurationInstances, config,
+                    r.referrer, r.voiceInteractor, window, r.configCallback);
+         
+            //调用 Activity 的 onCreate() 方法
+            if (r.isPersistable()) {
+                mInstrumentation.callActivityOnCreate(activity, r.state, r.persistentState);
+            } else {
+                mInstrumentation.callActivityOnCreate(activity, r.state);
+            }
+        }
+    } catch (SuperNotCalledException e) {
+        throw e;
+    } catch (Exception e) {
+    }
+    return activity;
+}
+```
+
+1. 创建 `Activity` 对象；
+2. 调用 `Activity#attach()` 方法；
+3. 调用 `Instrumentation#callActivityOnCreate` 方法，从而调用 `Activity#onCreate()` 
+方法。
+
+####2. 先看 `Activity#attach()` 方法
+
+```
+final void attach(Context context, ActivityThread aThread,
+                  Instrumentation instr, IBinder token, int ident,
+                  Application application, Intent intent, ActivityInfo info,
+                  CharSequence title, Activity parent, String id,
+                  NonConfigurationInstances lastNonConfigurationInstances,
+                  Configuration config, String referrer, IVoiceInteractor voiceInteractor,
+                  Window window, ActivityConfigCallback activityConfigCallback) {
+    mWindow = new PhoneWindow(this, window, activityConfigCallback);
+ 
+    mUiThread = Thread.currentThread();
+    mWindow.setWindowManager(
+            (WindowManager)context.getSystemService(Context.WINDOW_SERVICE),
+            mToken, mComponent.flattenToString(),
+            (info.flags & ActivityInfo.FLAG_HARDWARE_ACCELERATED) != 0);
+    mWindowManager = mWindow.getWindowManager();
+}
+```
+
+1. 创建 `PhoneWindow` 对象；
+2. 获取 `WindowManager`，并保存在创建出的 `PhoneWindow` 对象中。
+
+此 `WindowManager` 是一个 `WindowManagerImpl` 对象，`WindowManagerImpl` 是通过 `WindowManagerGlobal` 完成交互的。
+
+####3. `Activity#onCreate()` 方法
+
+一般情况下在 `Activity#onCreate()` 方法中会调用 `setContentView()` 方法，此方法中会初始化 `DecorView` 等。
+
+###4. `ActivityThread#handleResumeActivity()` 方法
+
+```
+public void handleResumeActivity(IBinder token, boolean finalStateRequest, boolean isForward,
+                                 String reason) {
+   
+    // TODO Push resumeArgs into the activity for consideration
+    final ActivityClientRecord r = performResumeActivity(token, finalStateRequest, reason);
+    if (r == null) {
+        // We didn't actually resume the activity, so skipping any follow-up actions.
+        return;
+    }
+    final Activity a = r.activity;
+    if (r.window == null && !a.mFinished && willBeVisible) {
+        r.window = r.activity.getWindow();
+        View decor = r.window.getDecorView();
+        decor.setVisibility(View.INVISIBLE);
+        ViewManager wm = a.getWindowManager();
+        WindowManager.LayoutParams l = r.window.getAttributes();
+        l.type = WindowManager.LayoutParams.TYPE_BASE_APPLICATION;
+        
+        if (a.mVisibleFromClient) {
+            if (!a.mWindowAdded) {
+                a.mWindowAdded = true;
+                
+                //很关键，此处就是去创建 `ViewRootImpl` 对象
+                wm.addView(decor, l);
+            }
+        }
+    }
+}
+```
+
+经过重重调用，最后走到此方法。
+
+1. `wm.addView(decor, l)` 就是把 `View` 添加到屏幕上。
+
+####5. `WindowManager#addView()`
+
+上面提到过，此 `WindowManager` 是一个 `WindowMangerImpl` 对象，其 `addView()` 方法如下：
+
+```
+@Override
+public void addView(@NonNull View view, @NonNull ViewGroup.LayoutParams params) {
+    applyDefaultToken(params);
+    mGlobal.addView(view, params, mContext.getDisplay(), mParentWindow);
+}
+```
+
+`mGlobal` 是一个 `WindowManagerGlobal` 对象，其 `addView()` 方法如下：
+
+```
+public void addView(View view, ViewGroup.LayoutParams params,
+                    Display display, Window parentWindow) {
+    final WindowManager.LayoutParams wparams = (WindowManager.LayoutParams) params;
+ 
+    ViewRootImpl root;
+    View panelParentView = null;
+    synchronized (mLock) {
+   
+        // If this is a panel window, then find the window it is being
+        // attached to for future reference.
+        if (wparams.type >= WindowManager.LayoutParams.FIRST_SUB_WINDOW &&
+                wparams.type <= WindowManager.LayoutParams.LAST_SUB_WINDOW) {
+            final int count = mViews.size();
+            for (int i = 0; i < count; i++) {
+                if (mRoots.get(i).mWindow.asBinder() == wparams.token) {
+                    panelParentView = mViews.get(i);
+                }
+            }
+        }
+        
+        //创建 ViewRootImpl
+        root = new ViewRootImpl(view.getContext(), display);
+        
+        view.setLayoutParams(wparams);
+        mViews.add(view);
+        mRoots.add(root);
+        mParams.add(wparams);
+        // do this last because it fires off messages to start doing things
+        try {
+            root.setView(view, wparams, panelParentView);
+        } catch (RuntimeException e) {
+            // BadTokenException or InvalidDisplayException, clean up.
+            if (index >= 0) {
+                removeViewLocked(index, true);
+            }
+            throw e;
+        }
+    }
+}
+```
+
+可以看到此时创建了 `ViewRootImpl` 对象，并调用了其 `setView()` 方法，并最后调用了 `doTraversal()` 方法，开始绘制 `View`。
+
+**主要流程如下：**
+
+![](images/views/ViewRootImpl的创建.jpg)
+
+**总结：**
+
+`ViewRootImpl` 是在 `Activity#onResume()` 方法之后创建的。
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

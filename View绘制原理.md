@@ -91,15 +91,15 @@ View的draw(Canvas)方法中分为6步：
 
 6. Draw decorations (scrollbars for instance) 对View的滚动条进行绘制；onDrawForeground(canvas) -> onDrawScrollBars(canvas)
 
-**备注：**
+###`ViewRootImpl` 什么时候创建的？
 
-Q：为什么View的绘制从ViewRootImpl的performTraversals()方法开始的？？？
+`ViewRootImpl` 是在 `Activity#onResume()` 之后创建的。
 
-A：请看如下流程图：
+以 `Activity` 为例，如下：
 
-![](images/views/View绘制原理前传.png)
+![](images/views/ViewRootImpl的创建.jpg)
 
-如上图所示，我们在Activity中调用setContentView()方法后，就会一路走到ViewRootImpl的performTraversals()方法，从而开始View的绘制。
+如上图所示，在 `Activity#onResume()` 方法之后，调用 `WindowManager#addView()` 一直到 `WindowManagerGlobal#addView()` 方法中创建了 `ViewRootImpl` 对象，并调用其 `setView()` 方法，此方法就会走到 `doTraversal()` 方法，开始绘制 `View`。
 
 ###三、View的invalidate()方法与postInvalidate()方法     
 
