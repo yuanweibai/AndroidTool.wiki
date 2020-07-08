@@ -173,7 +173,15 @@ git remote add 060(自己起的名字) https://git.infinigames.cn/060-group/lib_
 >
 >origin	https://github.com/mopub/mopub-android-sdk.git (push)
 
-**3. 查看本地分支对应的远端分支：**
+**3. 指定远端仓库推送：**
+
+```
+git push 060
+```
+
+`060` 就是刚刚起的远端仓库的名字，此命令就会把本地内容推送到 `060` 的仓库。
+
+**4. 查看本地分支对应的远端分支：**
 
 ```
 git branch -vv
@@ -181,7 +189,7 @@ git branch -vv
 
 >* master 07e05ad [origin/master] Release: version 5.12.0
 
-**4. 修改本地分支对应的远端分支：**
+**5. 修改本地分支对应的远端分支：**
 
 ```
 git branch --set-upstream-to=060/master master
