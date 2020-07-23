@@ -66,3 +66,22 @@ public ViewRootImpl(Context context, Display display) {
 
 ###在非UI线程中更新UI的例子
 
+```
+findViewById(R.id.update_btn).setOnClickListener(new View.OnClickListener() {
+    @Override
+    public void onClick(View v) {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                Dialog dialog = new CustomDialog(AnyThingActivity.this);
+                dialog.show();
+            }
+        }).start();
+    }
+});
+```
+
+`Dialog` 在子线程中创建，并在子线程中调用 `show()` 方法。
+
+`Dialog#show()` 方法中会调用 `WindowManager#addView()` 方法，从而会去创建 `ViewRootImpl` 对象，因此 `ViewRootImpl` 是在子线程中创建的，因此就可以在此子线程中更新UI了。
+ 

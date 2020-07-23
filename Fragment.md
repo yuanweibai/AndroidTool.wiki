@@ -28,3 +28,6 @@
 
 展示一个 `DialogFragment` 时，不应该使用 `FragmentTransaction#addToBackStack()` 方法，此方法会造成内存泄漏。
  
+##其他问题
+
+[FragmentTransaction详解](https://www.jianshu.com/p/5761ee2d3ea1)
