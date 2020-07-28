@@ -383,3 +383,5 @@ viewPager.setPageTransformer(false, new ViewPager.PageTransformer() {
 上图中的 `offset` 是由 `viewPager.getPageMargin() / (float) page.getWidth()` 来决定的，我们可以通过 `ViewPager#setPageMargin(int marginPixels)` 来设置 `pageMargin`，默认 `pageMargin` 是 `0`，因此 `offset` 默认是 `0`。
 
 
+
+

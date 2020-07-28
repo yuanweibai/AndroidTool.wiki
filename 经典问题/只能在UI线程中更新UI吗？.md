@@ -73,8 +73,10 @@ findViewById(R.id.update_btn).setOnClickListener(new View.OnClickListener() {
         new Thread(new Runnable() {
             @Override
             public void run() {
+                Looper.prepare();
                 Dialog dialog = new CustomDialog(AnyThingActivity.this);
                 dialog.show();
+                Looper.loop();
             }
         }).start();
     }
