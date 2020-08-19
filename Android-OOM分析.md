@@ -433,6 +433,8 @@ android.os.Message#obj
 
 因此，我们就要查看在 `BaseDialogFragment` 中有没有用到 `Message` 对象，包括 `BaseDialogFragment` 的父类，及其成员变量。
 
+[Android OOM案例分析](https://tech.meituan.com/2017/04/14/oom-analysis.html)
+
 ##总结
 
 **内存泄漏的本质：**
@@ -467,4 +469,5 @@ public static void loop() {
 可以看到在此方法中，有一个无限循环，当 `queue.next()` 阻塞时，会导致上一个局部变量 `msg` 对象回收不了，且此 `msg` 对象一直被当前线程所持有，直到下次重新赋值为止。
 
 从而得出一个**结论：**局部变量只有在该方法执行完，或者该局部变量被重新赋值之后，才会变成垃圾对象，被虚拟机回收，否则该局部变量对象就一直被当前线程所持有。
+
 
