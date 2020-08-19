@@ -357,6 +357,10 @@ public Object instantiateItem(ViewGroup container, int position) {
 
 ###三、ViewPager 的切换效果
 
+[ViewPager 切换效果](https://github.com/OCNYang/PageTransformerHelp)
+
+[16 种 viewpager 切换动画，早晚用得上](https://github.com/AndroidMsky/ViewPagerAnimation)
+
 `ViewPager` 的切换效果主要是通过 `ViewPager.PageTransformer` 实现的，如下：
 
 ```
@@ -381,6 +385,8 @@ viewPager.setPageTransformer(false, new ViewPager.PageTransformer() {
 上图中的 `n` 是由 `ViewPager#setOffscreenPageLimit(int litmit)` 来控制的，`limit` 默认是 `1`。
 
 上图中的 `offset` 是由 `viewPager.getPageMargin() / (float) page.getWidth()` 来决定的，我们可以通过 `ViewPager#setPageMargin(int marginPixels)` 来设置 `pageMargin`，默认 `pageMargin` 是 `0`，因此 `offset` 默认是 `0`。
+
+
 
 
 

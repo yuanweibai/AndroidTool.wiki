@@ -75,7 +75,7 @@
 
 `Binder` 通信只需要一次拷贝，且更安全可靠。
 
-利用 `Service` 、`BroadcastReceiver` 、`ContentProvider`可以实现进程间的通信，即将此两个组件注册在目标进程中就可以通信了，其本质也是通过`Binder`通信的。但是`BroadcastRecicer` 在 `8.0` 及其以上不能隐式的启动广播了，且`Service` 、`BroadcastReceiver` 、`ContentProvider`都容易引发 `ANR`。
+利用 `Service` 、`BroadcastReceiver` 、`ContentProvider`可以实现进程间的通信，即将此两个组件注册在目标进程中就可以通信了，其本质也是通过`Binder`通信的。但是`Service` 、`BroadcastReceiver` 、`ContentProvider`都容易引发 `ANR`。
 
 #### AIDL 实现进程间通信
 
