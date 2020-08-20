@@ -408,6 +408,18 @@ public class MyDialog extends Dialog {
 
 对于 `File`、`Cursor`、`Stream` 等资源的使用，应当使用完立即 `close` 掉，且在 `Activity`   销毁时，强制关闭这些资源。否则就可能造成内存泄漏。
 
+###八、AppCompatDelegate 造成的内存溢出
+
+[Android OOM案例分析](https://tech.meituan.com/2017/04/14/oom-analysis.html)
+
+`AppCompatDelegate#setCompatVectorFromResourcesEnabled(boolean enabled)`
+
+>Sets whether vector drawables on older platforms (< API 21) can be used within DrawableContainer resources.
+>
+>This feature defaults to disabled, since enabling it can cause issues with memory usage, and problems updating Configuration instances. If you update the configuration manually, then you probably do not want to enable this. You have been warned.
+
+默认是 `false`，当设置为 `true` 时会造成额外的内存使用，并可能导致 `OOM`，还会导致更新配置时出问题。
+
 ##分析 LeakCanary 的栈信息
 
 ![](images/OOM/memory_leak_stack_msg.jpeg)
@@ -432,8 +444,6 @@ android.os.Message#obj
 从栈信息也可以看到，`HandlerThread` -> `Message#obj` -> `BaseDialogFragment`
 
 因此，我们就要查看在 `BaseDialogFragment` 中有没有用到 `Message` 对象，包括 `BaseDialogFragment` 的父类，及其成员变量。
-
-[Android OOM案例分析](https://tech.meituan.com/2017/04/14/oom-analysis.html)
 
 ##总结
 
