@@ -1,0 +1,247 @@
+##自定义View重要技术
+
+[HenCoder View绘制](https://hencoder.com/tag/hui-zhi/)
+
+###一、Canvas.drawXXX()
+
+####1. Canvas.drawPoint(float x, float y, Paint paint) 画点
+
+```
+paint.setStrokeWidth(20);
+paint.setStrokeCap(Paint.Cap.ROUND);
+canvas.drawPoint(50, 50, paint);
+```
+
+####2. Canvas.drawArc(RectF oval, float startAngle, float sweepAngle, boolean useCenter,Paint paint)、Path.arcTo()、Path.addArc()
+
+这是画圆弧或者扇形，其原理就是在其定义的矩形中，画一个最大的椭圆，然后在此椭圆上取一段作为圆弧或者扇形。
+
+`startLAngle` 是代表起始角度，在一个椭圆中，**`3点钟方向`代表的是 0度**、`6点钟`是90度、`9点钟` 是180度，`12点钟` 是270度。
+
+`sweepAngle` 是划过的角度，不是终点。如 `startAngle` 等于90，`sweepAngle` 等于30，则代表的是从90度到120度的圆弧。
+
+####3. Canvas.drawBitmap(Bitmap bitmap,Rect src,RectF dst,Paint paint)
+
+绘制图片，参数解释：
+
+1. `bitmap`: 要绘制的图片
+2. `src`: 是一个 `Rect` 对象，代表图片中需要绘制的区域，这样我们就可以挑选图片中的一部分绘制，以该图片的左上角为原点。
+3. `dst`: 是一个 `RectF` 对象，代表此图片在画布上的绘制区域，以当前画布（`View`）的左上角为原点；且会根据 `dst` 的区域大小，自动缩放图片，相当于 `FitXY`；
+4. `paint`: 画笔
+
+###二、 Path 路径
+
+`Path` 可以绘制任何自己想要的图形，利用 `Canvas.drawPath()` 就可绘制。
+
+####1. Path.close()
+
+代表封闭当前图形，即连接起点和终点。
+
+####2. Path.setFillType(Path.FillType type)
+
+此 `FillType` 是用来设置图形相交时的填充算法。
+
+**在设置 `FillType` 之前，记得要调用 `Path.reset()` 方法，否则就出现奇怪的现象。**
+
+![](images/PathCircle.jpeg)
+
+有四个值：
+
+1. `EVEN_ODD`：奇偶原则，即从平面中任意一点向任意方向画一条射线，这条射线与图形相交的次数，如果是奇数，则是图形内部，需要填充；否则就不填充。（与线的方向没有关系）
+2. `WINDING`：非零环绕数原则，默认值。它要图形中的所有线条都有绘制方向。具体解释请看参考。
+3. `INVERSE_EVEN_ODD`：是 `EVEN_ODD` 的反色版本。
+4. `INVERSE_WINDING`：是 `WINDING` 的反色版本。
+
+
+###三、Paint 基础
+
+####1. Paint.setStyle(Paint.Style style)
+
+`Paint.Style` 有三个值：
+
+1. `STROKE`: 画线模式，空心、不填充；
+2. `FILL`: 填充模式；
+3. `FILL_AND_STROKE`: 即画线又填充；如果画一个圆，则其半径等于 **`radius+strokeWidth`**，`strokeWidth` 是线的宽度。
+
+####2. Paint.setStrokeWidth(float width)
+
+设置线的宽度。默认是 0，单位是像素。
+
+如果不设置，即默认，会画出宽度为 1像素的线条，且固定为 1像素，就算通过几何变换放大，也是1像素。
+
+####3. Paint.setTextSize(float textSize)
+
+是设置文字大小的，用于 `Canvas.drawText()` 的时候。
+
+####4. Paint.setShader(Shader shader)
+
+`Shader` 是着色器，也是用于绘制颜色的。
+
+我们并不直接使用 `Shader`，而是使用它的子类：
+
+- `LinearGradient`: 线性渐变，点到点；
+- `RadialGradient`: 辐射渐变，以某个点为圆心，`radius`为半径进行辐射；
+- `SweepGradient`: 扫描渐变；
+- `BitmapShader`: 图片着色器，即把图片画在画布上；
+- `ComposeShader`: 混合着色器，即把两个 `Shader` 混合起来使用
+
+**`BitmapShader`：**
+
+可以制作圆形 `Bitmap`，带圆角的 `Bitmap`，以及各种形状的都可以。
+
+```
+val bitmap = BitmapFactory.decodeResource(resources, R.drawable.guide_profile_icon)
+val bitmapShader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+val scaleX = 400f / bitmap.width
+val scaleY = 400f / bitmap.height
+val scale = if (scaleX > scaleY) {
+    scaleX
+} else {
+    scaleY
+}
+//并不是从该 View 的左上角开始画的
+val dx: Float = (400 - bitmap.width * scale) / 2f
+val dy: Float = (400 - bitmap.height * scale) / 2f + 800f
+val matrix = Matrix()
+matrix.setScale(scale, scale)
+matrix.postTranslate(dx, dy)
+bitmapShader.setLocalMatrix(matrix)
+
+bitmapPaint.shader = bitmapShader
+
+override fun onDraw(canvas: Canvas?) {
+   ......
+   canvas?.drawCircle(200f, 900f, 200f, bitmapPaint)
+}
+
+```
+
+1. `BitmapShader` 默认是从该 `View` 的左上角开始绘制，因此如果我们绘制的内容并不是从该 `View` 的左上角开始，那我们可以通过 `BitmapShader#setLocalMatrix()` 进行平移和缩放；
+2. 一般是需要缩放图片的，否则就按照特定模式填充剩余空间。
+
+**`ComposeShader`：**
+
+混合着色器，两个 `Shader` 一起使用。
+
+```
+// 硬件加速不支持两个相同的 shader，因此必须关掉硬件加速，才能看到 ComposeShader 的效果
+composeShader = ComposeShader(bitmapShader, otherBitmapShader, PorterDuff.Mode.SRC_OVER)
+setLayerType(LAYER_TYPE_SOFTWARE, null)
+bitmapPaint.shader = composeShader
+```
+
+1. 硬件加速是不支持两个相同的 `shader` 混合的，因此这种情况，必须关闭硬件加速 `setLayerType(LAYER_TYPE_SOFTWARE, null)`，才能看到 `ComposeShader` 的效果。
+2. 混合模式是 `PorterDuff.Mode`，第一个 `Shader` 是 `SRC`，第二个 `Shader` 是 `DST`，模式共有 17 个，具体参考[官方文档](https://developer.android.com/reference/android/graphics/PorterDuff.Mode.html)。
+
+####5. Paint.setColorFilter(ColorFilter colorFilter)
+
+颜色过滤，并不直接使用 `ColorFilter`，而是使用它的三个子类：
+
+1. `LightingColorFilter`: 模拟简单的光照效果；
+2. `PorterDuffColorFilter`:
+3. `ColorMatrixColorFilter`:
+
+####6. Paint.setXfermode(Xfermode xfermode)
+
+`Xfermode` 其实就是 `Transfer Mode`。
+
+`Xfermode` 指的就是你要绘制的内容（`SRC`）和 `Canvas` 目标位置的内容（`DST`）该如何混合。
+
+简单来说，`SRC` 内容是**后绘制的内容**，`DST` 内容是**先绘制的内容**，即先绘制 `DST`，后绘制 `SRC`。
+
+**要注意的点：**
+
+1. 必须使用**离屏缓存**，否则就会出现空白或者黑色等奇怪现象；
+2. 要控制好 `SRC` 图片的透明区域，`SRC` 图片覆盖不到的地方，就不会混合，即显示 `DST` 的内容。如下：
+
+![](images/xfermode-transparent.jpeg)
+
+**离屏缓存：**
+
+- `View#setLayerType()`
+
+   `setLayerType()` 是把整个 `View` 都绘制到离屏缓存中，即把整个 `Canvas` 上的内容当作 `DST`。`setLayerType(LAYER_TYPE_SOFTWARE, null)` 是使用 `Bitmap` 缓存；`setLayerType(LAYER_TYPE_HARDWARE, null)` 是使用 `GPU` 缓存。
+
+- `Canvas#saveLayer()`
+
+   `saveLayer()` 是做短时的离屏缓存，可以通过 `restore()` 或者 `restoreToCount()` 来恢复。`saveLayer()` 并不是把整个画布上的内容缓存起来，它是把调用此方法之后绘制的内容缓存起来。**因此我们使用 `xfermode` 混合内容时，就可以挑取我们想要混合的内容。**
+   
+**具体使用：**
+
+```
+......
+
+val saved = canvas?.saveLayer(null, null, Canvas.ALL_SAVE_FLAG)
+canvas?.drawBitmap(bitmap, rect, xfermodeRectF, xfermodePaint)
+xfermodePaint.xfermode = xfermode
+canvas?.drawBitmap(otherBitmap, null, xfermodeRectF, xfermodePaint)
+xfermodePaint.xfermode = null
+canvas?.restoreToCount(saved!!)
+
+......
+
+```
+
+####7. Paint.setStrokeCap(Paint.Cap cap)
+
+设置线条端点的形状，`Paint.Cap` 有三个值：
+
+1. `BUTT`: 平头，默认值；
+2. `ROUND`: 圆头；
+3. `SQUARE`: 方头。
+
+####8. Paint.setStrokeJoin(Paint.Join join)
+
+设置拐角的形状，`Paint.Join` 有三个值：
+
+1. `MITER`: 尖角
+2. `ROUND`: 圆角
+3. `BEVEL`: 平角
+
+![](images/stroke_join.jpeg)
+
+####9. Paint.setStrokeMiter(float miter)
+
+这是对 `setStrokeJoin()` 的补充，当设置 `setStrokeJoin(Paint.Join.MITER)` 时，控制尖角的长度，以防万一过长。
+
+####10. Paint.setDither(boolean dither)
+
+设置抖动。主要用于在**低色彩深度**的情况下，使得图片看起来更顺畅。
+
+但是如今的图片的色彩深度都是**32位的 `ARGB_8888`**，效果已经足够好了，因此此方法如今作用不大，除非你自建低色彩深度（`ARGB_4444`、`RGB_565`）的 `Bitmap`。
+
+####11. Paint.setFilterBitmap(boolean filter)
+
+设置是否使用**双线性过滤**来绘制 `Bitmap`。
+
+图像在放大绘制的时候，默认使用的是最近邻插值过滤，这种算法简单，但会出现马赛克现象；而如果开启了双线性过滤，就可以让结果图像显得更加平滑。
+
+![](images/filter_bitmap.jpeg)
+
+####12. Paint.setPathEffect(PathEffect effect)
+
+使用 `PathEffect` 来给图形的轮廓设置效果。对 `Canvas` 所有的图形绘制有效，也就是 `drawLine()`、 `drawCircle()`、 `drawPath()` 这些方法。
+
+`PathEffect` 也有很多子类来实现具体的效果。
+
+####13. Paint.setShadowLayer(float radius, float dx, float dy, @ColorInt int shadowColor)
+
+在绘制的内容下加一层阴影。
+
+![](images/shadow_layer.jpeg)
+
+效果就是上面这样。方法的参数里， `radius` 是阴影的模糊范围； `dx dy` 是阴影的偏移量； `shadowColor` 是阴影的颜色。
+
+如果要清除阴影层，使用 `clearShadowLayer()` 。
+
+**注意：**
+
+在硬件加速开启的情况下， `setShadowLayer()` 只支持文字的绘制，文字之外的绘制必须关闭硬件加速才能正常绘制阴影。
+
+如果 `shadowColor` 是半透明的，阴影的透明度就使用 `shadowColor` 自己的透明度；而如果 `shadowColor` 是不透明的，阴影的透明度就使用 `paint` 的透明度。
+
+####14. Paint.setMaskFilter(MaskFilter maskFilter)
+
+
+
+
