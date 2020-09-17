@@ -473,6 +473,24 @@ canvas?.restore()
 
 ####5. 测量文字的尺寸
 
+1. Paint#getFontSpacing(): 得到推荐的行距，**一般情况下都用此方法获取文字的高**；
+2. Paint#getFontMetrics(): 得到一个 FontMetrics 对象，此对象中有很多变量，代表不同的位置，也可以计算出行距；
+3. StaticLayout#getHeight(): 获取文字的高，包括多行；
+4. Paint#getTextBounds(String text,int start,int end,Rect bounds): 此方法会把绘制后的文字**显示范围**写在 **bounds** 对象中，但是此范围是显示范围，即刚好把文字包住，其实文字边缘有一点点空隙，**bounds** 不包含此空隙；
+5. Paint#measureText(String text): 测量文字的**占用宽度**，包含文字空隙，并返回；
+6. Paint#getTextWidths(String text,float[] widths): 获取字符串中每个字符的宽度；
+7. Paint#breakText(): 指定宽度上限，返回可绘制的字符个数；
+
+####6. 光标相关
+
+1. Paint#getRunAdvance(): 给出一段文字，计算出光标的 x 坐标；
+2. Paint#getOffsetForAdvance(): 给出一个位置的像素值，计算出文字中最接近这个位置的字符偏移量（即第几个字符最接近这个坐标）；
+3. Paint#hasGlyph(String text): 判断 text 是不是一个单独的字形，如下：
+
+![](images/text_glyph.jpeg)
+
+
+
 
 
 
