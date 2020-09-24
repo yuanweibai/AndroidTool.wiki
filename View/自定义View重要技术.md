@@ -489,6 +489,236 @@ canvas?.restore()
 
 ![](images/text_glyph.jpeg)
 
+## Cavas 范围裁剪
+
+1. Canvas#clipRect(): 根据 Rect 裁剪；
+2. Canvas#clipPath(): 根据 Path 裁剪；
+
+代码如下：
+
+```
+ canvas?.save()
+ canvas?.clipRect(100, 600, 400, 800)
+ canvas?.drawBitmap(bitmap, 100f, 600f, bPaint)
+ canvas?.restore()
+ 
+ 
+ canvas?.save()
+ clipPath.reset()
+ clipPath.moveTo(100f, 850f)
+ clipPath.addCircle(400f, 1150f, 300f, Path.Direction.CCW)
+ canvas?.clipPath(clipPath)
+ canvas?.drawBitmap(bitmap, 100f, 850f, bPaint)
+ canvas?.restore()
+```
+
+一定要调用 Canvas#save() 与 Canvas#restore() 方法。
+
+## 几何变换
+
+###一、使用 Canvas 做几何变换
+
+1. Canvas#translate(float x,float y): 平移
+2. Canvas#rotate(float degrees,float px,float py): 旋转，px 和 py 是轴心
+3. Canvas#scale(float sx,float sy,float px,float py): 缩放，sx 和 sy 是缩放比例，px 和 py 是缩放中心
+4. Canvas#skew(float sx,float sy): 错切，sx 和 sy 是错切系数
+
+**注意：**
+
+1. 使用 Canvas 做几何变换，一定要调用 Canvas#save() 和 Canvas#restore() 方法；
+2. 上面提到的轴心，都是相对于 Canvas 左上角的坐标。
+
+###二、使用 Matrix 做几何变换
+
+**Matrix 做常见变换的方式：**
+
+1. 创建 Matrix 对象；
+2. 调用 Matrix 的 pre/postTranslate/Rotate/Scale/Skew() 方法来设置几何变换；
+3. 使用 Canvas#setMatrix(matrix) 或 Canvas#concat(matrix) 来把几何变换应用到 Canvas；setMatrix() 方法不同版本表现可能不一样，尽可能用 concat() 方法。
+
+```
+myMatrix.reset()
+myMatrix.setRotate(40f, 100f + bitmap.width / 2f, 850 + bitmap.height / 2f)
+
+canvas?.save()
+canvas?.concat(myMatrix)
+canvas?.drawBitmap(bitmap, 100f, 850f, bPaint)
+canvas?.restore()
+```
+
+还可以这样：
+
+```
+myMatrix.reset()
+myMatrix.setRotate(40f, bitmap.width / 2f, bitmap.height / 2f)
+myMatrix.postTranslate(100f, 850f)
+
+canvas?.save()
+canvas?.drawBitmap(bitmap, myMatrix, bPaint)
+canvas?.restore()
+```
+
+**注意：**
+
+1. Matrix 可以单独设置给 Canvas，此时 Matrix 相关方法的轴心坐标是相对于 Canvas 的，如：Canvas#concat(matrix)；
+2. Matrix 也可以在绘制的时候作为参数传进去，如：Canvas#drawBitmap(bitmap,matrix,paint)，此时 Matrix 相关方法的轴心坐标是相对于 Bitmap 左上角的。
+
+**pre 和 post 的区别：**
+
+矩阵的乘法是不满足交换率的。pre 相当于右乘，post 相当于左乘，而在图形学变换中，右边的矩阵是先执行，因此 pre 也很明确，就是先执行的意思。
+
+如：
+
+```
+matrix.reset()
+matrix.setScale(1.1f,1.1f) // A
+matrix.postTranslate(100f,300f) //B
+matrix.preTranslate(-100f,-300f) //C 
+matrix.preRotate(40) //D
+```
+
+上述的变换直译过来就是：在执行A之后执行B，在执行 A+B 之前执行 C，在执行 A+B+C 之前执行 D。因此执行顺序就是 D->C->A-B。
+
+**自定义 Matrix 几何变换：**
+
+Matrix#setPolyToPoly()
+
+###三、使用 Camera 做三维变换
+
+Camera 的三维变换有三类：旋转、平移、移动相机。如下：
+
+```
+private val camera = Camera()
+
+......
+
+ canvas?.save()
+ 
+ camera.save()
+ camera.rotateX(10f)
+ 
+ canvas?.translate(100 + bitmap.width / 2f, 400 + bitmap.height / 2f)
+ 
+ camera.applyToCanvas(canvas)
+ 
+ canvas?.translate(-100 - bitmap.width / 2f, -400 - bitmap.height / 2f)
+ 
+ camera.restore()
+ 
+ canvas?.drawBitmap(bitmap, 100f, 400f, bPaint)
+ canvas?.restore()
+```
+
+Camera 和 Canvas 一样也需要保存和恢复状态才能正常绘制，即 Camera#save() 和 Camera#restore()
+
+Camera#setLocation(x,y,z) 这是设置虚拟相机的位置，单位是**英寸**。
+
+##View 绘制过程
+
+![](images/draw_ways.jpeg)
+
+上图很明确了，左右一一对应，绘制顺序从上到下，都是 View 中的方法。
+
+**1. 绘制背景：View#drawBackground()**
+
+这是通过 View#drawBackground() 方法绘制的，此方法是私有的，不能重写；平时我们通过在 xml 文件中设置 `android:background="#ffffff"` 或者 `View#setBackgroundXXX()` 等方法设置背景，其实最终都会在 View#drawBackground() 方法中绘制在 Canvas 上。
+
+**2. 绘制 View 主体：View#onDraw()**
+
+就是绘制 View 自身。可以重写此方法。
+
+**3. 绘制子 View: View#dispathDraw()**
+
+dispatchDraw() 方法只有在 ViewGroup 及其子类中才会重写此方法。主要用于绘制子View。
+
+**4. 绘制边缘渐变和滑动条以及绘制前景：View#onDrawForeground()**
+
+滑动条可通过xml中的 `android:scrollbarXXX` 系列属性或者 Java 代码 `View#setXXXScrollbarXXX()` 等系列方法来设置。
+
+前景可以通过 xml 中的 `android:foreground` 属性或者 Java 代码中的 `View#setForeground()` 方法来设置。
+
+上述这些方法最终都会在 View#onDrawForeground() 方法中绘制的。
+
+View#onDrawForeground() 方法是 API-23 才加入的，且可以重写此方法。
+
+
+###绘制方法的总调度：View#draw()
+
+View#draw() 方法是绘制的入口，所有的绘制都是在此方法中执行的。
+
+EditText 的默认背景如下：
+
+![](images/edit_text_default_bg.jpeg)
+
+如果我想给背景加个颜色，直接在 xml 中设置背景，如下：
+
+```
+<EditText
+    ...
+    android:background="#66BB6A" />
+```
+
+![](images/edit_text_color_bg.jpeg)
+
+可以看到，底部线条没了，我们只是想加个背景色，且线条要保留，那该怎么办？
+
+这种时候，我们就要在绘制背景之前绘制一个颜色，由于 View#drawBackground() 不能被重写，所以我们只能重写 View#draw() 方法了，如下：
+
+```
+public AppEditText extends EditText {
+    ...
+    
+    public void draw(Canvas canvas) {
+        canvas.drawColor(Color.parseColor("#66BB6A")); // 涂上绿色
+        
+        super.draw(canvas);
+    }
+}
+```
+这样我们就在背景下又加了个颜色，结果如下：
+
+![](images/edit_text_bg.jpeg)
+
+**总结：**
+
+View#draw() 是所有绘制的入口，我们可以重写此方法，在绘制之前做一些事，在绘制之后也可做一些事。
+
+###注意
+
+####1. ViewGroup 以外的 View 在绘制过程中，在 draw() 方法依次调用 drawBackground()、onDraw()、dispatchDraw()、onDrawForeground() 方法；
+
+####2. ViewGroup 及其子类为了提高效率，在没有设置背景（setBackgroundXXX()或者在xml中通过 background 属性设置）的情况下，只会调用 dispatchDraw() 方法。
+
+在 View 类中有这样的一段代码，如下：
+
+```
+boolean draw(Canvas canvas, ViewGroup parent, long drawingTime) {
+   ......
+   
+   // Fast path for layouts with no backgrounds
+   if ((mPrivateFlags & PFLAG_SKIP_DRAW) == PFLAG_SKIP_DRAW) {
+       mPrivateFlags &= ~PFLAG_DIRTY_MASK;
+       dispatchDraw(canvas);
+   } else {
+       draw(canvas);
+   }
+   
+   ......
+}
+```
+
+注释已经说的很明确了，当 ViewGroup 没有背景时，为了提高效率，直接走 dispatchDraw() 方法；如果有背景，则按正常流程走 draw() 方法，然后依次执行 drawBackground()、onDraw()、dispatchDraw()、onDrawForeground() 方法。
+
+**如何使 ViewGroup 按照正常流程从 draw() 方法开始绘制呢？方法如下：**
+
+1. 给该 ViewGroup 设置背景：setBackgroundXXX()或者在xml中通过 background 属性设置;
+2. 在该 ViewGroup 的构造方法中调用 setWillNotDraw(false)，will not draw 就是要不要跳过 draw() 方法，false 代表不跳过，即按照正常流程，从 draw() 方法开始绘制。
+3. 如果需要写一些绘制代码，优先考虑放在 onDraw() 方法中，因为 Android 有一些相关优化，在不需要重绘的情况，自动跳过 onDraw() 方法来提高效率。
+
+
+
+ 
+
 
 
 
