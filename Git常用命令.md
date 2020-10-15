@@ -198,6 +198,11 @@ git branch --set-upstream-to=060/master master
 >Branch 'master' set up to track remote branch 'master' from '060'.
 
 
+## 多账户Git配置
+
+### 一、查看当前账户
+
+
 ---------
 ---------
 

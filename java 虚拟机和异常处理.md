@@ -60,28 +60,7 @@
 
 **动态绑定**：指需要在运行过程中根据调用者的动态类型来识别目标方法。
 
-###五、JVM是如何处理异常的？
-####异常分类:
-
-![异常分类](images/JVM/throwable.png)
-
-1. **`Error`**涵盖了程序中不应捕获的所有异常。当程序触发了`Error`时，则此程序已经无法恢复，需要终止线程甚至是终止虚拟机；
-2. **`Exception`**涵盖了程序中可能需要捕获并且处理的异常；
-3. **`RuntimeException`**是`Exception`的子类，表示程序无法执行，但还能抢救一下，如`ArrayIndexOutOfBoundsException`；
-4. **`RuntimeException`**和**`Error`**都属于非检查异常，在代码中不需要捕获，即不用`try...catch`，也不用在方法声明中用`throws`关键字标注；**其他的`Exception`**都属于检查异常，在代码中需要捕获并处理，即必须`try...catch`或者在方法声明中用`throws`关键字标注。
-
-####构造异常的实例是十分昂贵
-在构造异常实例时，`Java`虚拟机便要生成该异常的栈轨迹，则需要逐一访问当前线程的栈帧，并且需要记录各种调试信息：方法名、类名、文件名、行号等信息。
-
-**备注：**缓冲异常实例
-
-####JVM捕获异常方法
-在编译生成的字节码中，有捕获异常的方法都会附带一个异常表，异常表中每个条目代表一个异常处理器。当程序发生异常时，`JVM`会从上至下遍历异常表中所有的条目，如果匹配，就捕获成功；如果所有的异常表都遍历完，都没有匹配到，则就崩溃了。
-
-####finally代码块是怎么实现无论异常与否都能被执行的？
-编译器在编译`Java`代码时，会复制`Finally`代码块的内容，分别放在`try...catch`代码块所有正常执行路径以及异常执行路径的出口中。
-
-###六、JAVA对象的内存布局
+###五、JAVA对象的内存布局
 ####对象的创建方式：
 1. 通过	`new`语句创建；
 2. 通过反射机制；
@@ -108,7 +87,7 @@
 - 内存对齐：默认情况下，`Java`虚拟机堆中对象的起始地址需要对齐至8的倍数，即每个对象至少占用8N个字节，如果不够8N，但大于8（N-1），则空白的那部分空间就浪费掉了；
 - 字段重排列：`Java`虚拟机重新分配字段的先后顺序，以达到内存对齐的目的。
 
-###七、JAVA垃圾回收
+###六、JAVA垃圾回收
 
 **垃圾对象**：程序不再使用的对象；
 ####定位垃圾的方法
@@ -237,4 +216,63 @@ java.lang.OutOfMemoryError: PermGen
 **方法区**：存储类的信息、常量池、静态变量等；
 
 **堆**：存储所有对象及数组。
+
+
+##JVM异常处理
+
+[Android 异常捕获最少必要知识](https://www.jianshu.com/p/c13eb158d39e)
+
+####异常分类:
+
+![异常分类](images/JVM/throwable.png)
+
+1. **`Error`**涵盖了程序中不应捕获的所有异常。当程序触发了`Error`时，则此程序已经无法恢复，需要终止线程甚至是终止虚拟机；
+2. **`Exception`**涵盖了程序中可能需要捕获并且处理的异常；
+3. **`RuntimeException`**是`Exception`的子类，表示程序无法执行，但还能抢救一下，如`ArrayIndexOutOfBoundsException`；
+4. **`RuntimeException`**和**`Error`**都属于非检查异常，在代码中不需要捕获，即不用`try...catch`，也不用在方法声明中用`throws`关键字标注；**其他的`Exception`**都属于检查异常，在代码中需要捕获并处理，即必须`try...catch`或者在方法声明中用`throws`关键字标注。
+
+####构造异常的实例是十分昂贵
+在构造异常实例时，`Java`虚拟机便要生成该异常的栈轨迹，则需要逐一访问当前线程的栈帧，并且需要记录各种调试信息：方法名、类名、文件名、行号等信息。
+
+**备注：**缓冲异常实例
+
+####JVM捕获异常方法
+在编译生成的字节码中，有捕获异常的方法都会附带一个异常表，异常表中每个条目代表一个异常处理器。当程序发生异常时，`JVM`会从上至下遍历异常表中所有的条目，如果匹配，就捕获成功；如果所有的异常表都遍历完，都没有匹配到，则就崩溃了。
+
+####finally代码块是怎么实现无论异常与否都能被执行的？
+编译器在编译`Java`代码时，会复制`Finally`代码块的内容，分别放在`try...catch`代码块所有正常执行路径以及异常执行路径的出口中。
+
+### 捕获所有异常
+
+####1. 捕获所有线程（主线程和子线程）的异常
+
+利用 Thread.UncaughtExceptionHandler 实现，如下：
+
+```
+// 获取到默认的 UncaughtExceptionHandler
+Thread.UncaughtExceptionHandler defaultUncaughtExceptionHandler = Thread.getDefaultUncaughtExceptionHandler();
+
+//设置自己的 UncaughtExceptionHandler
+Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+    @Override
+    public void uncaughtException(@NonNull Thread t, @NonNull Throwable e) {
+    
+        // 如果自己不处理，就交给系统默认的 UncaughtExceptionHandler 去处理
+        if (条件){
+            if (defaultUncaughtExceptionHandler != null){
+                defaultUncaughtExceptionHandler.uncaughtException(t,e);
+            }
+        }else {
+           // 自己处理
+            
+        }
+    }
+});
+```
+
+Thread.UncaughtExceptionHandler 是一个接口，我们可以自己实现此接口；从而可以把这些异常信息保存或者上报到服务器等。
+
+利用此方法可以实现一个异常上报的系统，如 Bugly。要考虑上报时机、重试等。
+
+####2. Crash 防护，主线程不因为异常而死亡
 
