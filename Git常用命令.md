@@ -286,6 +286,26 @@ ssh -T git@github.com
 使用  `Https` 方式时，第一次推送，不要使用  `SourceTree`，用命令行；使用 `SourceTree` 会提示你输入密码，但是这个账户可能是错的，但是用命令行，第一次推送，就会提示你输入账户和密码，此时输入正确的账户和密码就可以了。
 
 
+## 忘记 Git密码怎么办
+
+只使用于 `Mac` 电脑。
+
+- 打开 `钥匙串访问` 应用，这是 `Mac` 自带的，并搜索 `git`，如下：
+
+![](images/git/keychain_git.png)
+
+- 选中 `github.com`，右键，点击 `显示简介`，如下：
+
+![](images/git/github_password.png)
+
+- 点击 `显示密码`，此时应该要输入电脑的登陆密码，如下：
+
+![](images/git/github_password_successful.png)
+
+- 这样就看到密码了。
+
+
+
 ---------
 ---------
 
