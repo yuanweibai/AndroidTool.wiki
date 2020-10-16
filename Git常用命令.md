@@ -57,6 +57,7 @@ $ ssh -T git@gitlab.com
 
 - `https` 简单，不需要生成密钥，而 `ssh` 需要生成密钥；
 - `ssh` 克隆大项目不会出现问题，而 `https` 克隆大项目时，往往出现内存不足而失败的情况。
+-  `ssh` 克隆项目要比 `https` 更快，且快很多，推荐使用 `ssh` 方式。
 
 ###二、Git 仓库迁移
 
@@ -200,7 +201,89 @@ git branch --set-upstream-to=060/master master
 
 ## 多账户Git配置
 
-### 一、查看当前账户
+### 一、SSH 方式
+
+#### 1.取消全局的账户配置
+
+**查看全局账户：**
+
+```
+git config --global user.name
+```
+
+**如果存在，取消全局设置:**
+
+```
+ git config --global --unset user.name
+ git config --global --unset user.email  
+```
+
+#### 2.创建不同user的ssh key
+
+**新建`ssh key`:** 
+
+```
+ssh-keygen -t rsa -b 4096 -C "your_email@example.com"  # 生成新的ssh key，必须重新命名，防止覆盖原来的 ssh key
+```
+
+**设置新的 `ssh key` 的名称：**
+
+```
+Enter file in which to save the key (/Users/{username}/.ssh/id_rsa): id_rsa_github
+```
+
+#### 3.新密钥添加到 `ssh agent` 中
+
+默认只添加了id_rsa，因此需要将新的ssh key 添加
+
+```
+ssh-add -K ~/.ssh/id_rsa_github
+```
+
+如果添加报错：Could not open a connection to your authentication agent，尝试以下命令
+
+```
+ssh-agent bash
+ssh-add -K ~/.ssh/id_rsa_github
+```
+
+####4.修改config文件
+
+在~/.ssh目录下找到config文件，如果没有就创建
+
+```
+touch config #创建config文件
+```
+
+config 文件信息如下：
+
+```
+# iHandy gitlab(yuanwei.bai@infinigames.mobi)
+Host git@gitlab.com
+HostName https://git.infinigames.cn
+User git
+IdentityFile ~/.ssh/id_rsa
+
+# Rango github(yuanwei204@gmail.com)
+Host git@github.com
+HostName https://github.com
+User git
+IdentityFile ~/.ssh/id_rsa_github
+```
+
+很明显，配置了两个 `ssh key`。
+
+#### 5.测试
+
+```
+ssh -T git@github.com
+```
+
+### 二、Https 方式
+
+`Https` 方式需要账户和密码信息，如果是 `github`，账户就是 `github` 账户名，如：`yuanweibai`，密码就是 `github` 的登陆密码，`gitlab` 可以单独设置密码。
+
+使用  `Https` 方式时，第一次推送，不要使用  `SourceTree`，用命令行；使用 `SourceTree` 会提示你输入密码，但是这个账户可能是错的，但是用命令行，第一次推送，就会提示你输入账户和密码，此时输入正确的账户和密码就可以了。
 
 
 ---------
