@@ -64,8 +64,14 @@ yuanwei.bai@~>
 
 方法：
 
-1. 利用 `apktool` 反编译 `apk`，获取 `.RSA` 文件，一般在 `original/META-INF` 文件夹下；
-2. `keytool -printcert -file ".RSA 文件路径"`。
+- 利用 `apktool` 反编译 `apk`，获取 `.RSA` 文件，一般在 `original/META-INF` 文件夹下；如果 `apktool` 不行，使用 `unzip` 命令，直接在终端输入 `unzip + apk路径` 即可，如下：
+
+```
+➜  ~ unzip /Users/yuanwei.bai/Desktop/test.apk
+```
+此时，就可以在当前路径下找到 `original/META-INF` 文件夹，从而找到 `.RSA` 文件。
+
+- `keytool -printcert -file ".RSA 文件路径"`。
 
 如：
 
