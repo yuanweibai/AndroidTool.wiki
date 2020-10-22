@@ -18,7 +18,9 @@ include标签可以制定id和layout_....属性，且会覆盖掉其layout所指
 
 在include标签下可以指定一个布局layout;
 
-如果include中layout所制定的布局中的根布局用的是merge，则其layout所指定的布局的是include标签的外层layout;
+如果include中layout属性所指定的布局中的根布局用的是merge，则其layout属性所指定布局的根布局就是include标签外层的直接 ViewGroup，即把 merge 标签下的 View 直接放在 include 标签外层的直接 ViewGroup 下；如果 merge 标签下是空的，则会在 include 标签外层的直接 ViewGroup 中添加一个 ViewGroup，此 ViewGroup 跟直接 ViewGroup 是一样的。
+
+如果include中layout属性所指定的布局中的根布局用的是merge，则 include 中指定的 layout_xxx 属性都失效了。
 
 include 下只能定义 `layout_...` 开头的属性和 `id` 属性，其他属性不可以定义，如 `background` 属性。
 

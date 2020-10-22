@@ -199,11 +199,67 @@ context.sendStickyBroadcast(Intent intent);
 
 一般来说，当广播接收器中的onReceive()方法执行时间超过10秒，系统在资源不足时，有可能将其结束掉，或不让其执行；但是粘性广播没有这个限制，粘性广播的intent会一直保持到广播结束；但是一般也不可能让onReceive()方法执行10秒，那这属于耗时操作了，这就需要放到子线程去做了。
 
-###七、通过权限限制广播
+###七、前/后台广播
+
+[Broadcast之前/后台广播队列](https://juejin.im/post/6844903737803472903)
+
+ActivityManagerService 中有两个广播队列：mFgBroadcastQueue 和 mBgBroadcastQueue。他们都是 BroadcastQueue 的实例，只不过是初始化的参数不一致。如下：
+
+```
+//ActivityManagerService.java
+static final int BROADCAST_FG_TIMEOUT = 10 * 1000;
+static final int BROADCAST_BG_TIMEOUT = 60 * 1000;
+
+public ActivityManagerService(Context systemContext){
+    //...
+    mFgBroadcastQueue = new BroadcastQueue(this, 
+                                    mHandler,
+                                    "foreground",
+                                    BROADCAST_FG_TIMEOUT,
+                                    false);
+    mBgBroadcastQueue = new BroadcastQueue(this,
+                                    mHandler,
+                                    "background",
+                                    BROADCAST_BG_TIMEOUT,
+                                    true);
+    //...
+}
+```
+
+针对不同的 Intent，ActivityManagerService 会选用不同的广播序列，相关的逻辑在 broadcastQueueForIntent 方法中，如下：
+
+```
+//ActivityManagerService.java
+BroadcastQueue broadcastQueueForIntent(Intent intent) {
+    final boolean isFg = (intent.getFlags() & Intent.FLAG_RECEIVER_FOREGROUND) != 0;
+    //...
+    return (isFg) ? mFgBroadcastQueue : mBgBroadcastQueue;
+}
+```
+
+就是判断 Intent 是否包含 `FLAG_RECEIVER_FOREGROUND` 标志，如果是，就放在前台广播队列，即前台广播；否则就放在后台广播队列，即后台广播。
+
+Intent 默认是不带 `FLAG_RECEIVER_FOREGROUND` 标志的，即默认都是后台广播。
+
+**前台广播的优点：**
+
+1. 接收者将被允许以前台优先级运行；
+2. 更短的时间间隔。
+
+**发送一个前台广播的例子：**
+
+```
+Intent intent = new Intent(ACTION);
+intent.setPackage(getPackageName());
+intent.addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+sendBroadcast(intent);
+```
+
+###八、通过权限限制广播
 
 您可以通过权限将广播限定到拥有特定权限的一组应用。您可以对广播的发送器或接收器施加限制。
 
-####7.1 带权限的发送
+####8.1 带权限的发送
 
 当您调用 sendBroadcast(Intent, String) 或 sendOrderedBroadcast(Intent, String, BroadcastReceiver, Handler, int, String, Bundle) 时，可以指定权限参数。接收器若要接收此广播，则必须通过其清单中的 标记请求该权限（如果存在危险，则会被授予该权限）。例如，以下代码会发送广播：
 
@@ -221,7 +277,7 @@ sendBroadcast(new Intent("com.example.NOTIFY"), Manifest.permission.SEND_SMS);
 
 注意：自定义权限将在安装应用时注册。定义自定义权限的应用必须在使用自定义权限的应用之前安装。
 
-####7.2 带权限的接收
+####8.2 带权限的接收
 
 如果您在注册广播接收器时指定了权限参数（通过 `registerReceiver(BroadcastReceiver, IntentFilter, String, Handler)` 或清单中的 `<receiver>` 标记指定），则广播方必须通过其清单中的 `<uses-permission>` 标记请求该权限（如果存在危险，则会被授予该权限），才能向该接收器发送 `Intent`。
 
