@@ -319,11 +319,93 @@ public final void finish() {
 
 ###四、ContentProvider Timeout
 
-ContentProvider Timeout 跟 Service、BroadcastQueue完全不同，它是跟进程启动过程相关。
+ContentProvider Timeout 跟 Service、BroadcastQueue完全不同，**它是跟进程启动过程相关，与 ContentProvider#onCreate() 的执行时长没有关系，但是 ContentProvider#onCreate() 耗时的话，必然会导致其他问题，如 InputDispatching Timeout、启动过慢等。**
 
+**埋炸弹：**
 
+```
+ActivityManagerService.java
 
- 
+private final boolean attachApplicationLocked(IApplicationThread thread, int pid) {
+    ...
+    //系统处于ready状态或者该app为FLAG_PERSISTENT进程则为true
+    boolean normalMode = mProcessesReady || isAllowedWhileBooting(app.info);
+    List<ProviderInfo> providers = normalMode ? generateApplicationProvidersLocked(app) : null;
+
+    //app进程存在正在启动中的provider,则超时10s后发送CONTENT_PROVIDER_PUBLISH_TIMEOUT_MSG消息，埋炸弹
+    if (providers != null && checkAppInLaunchingProvidersLocked(app)) {
+        Message msg = mHandler.obtainMessage(CONTENT_PROVIDER_PUBLISH_TIMEOUT_MSG);
+        msg.obj = app;
+        mHandler.sendMessageDelayed(msg, CONTENT_PROVIDER_PUBLISH_TIMEOUT);
+    }
+    
+    thread.bindApplication(...);
+    ...
+}
+```
+
+**拆炸弹：**
+
+```
+ActivityThread.java
+
+private void installContentProviders(
+        Context context, List<ProviderInfo> providers) {
+    final ArrayList<ContentProviderHolder> results = new ArrayList<>();
+    for (ProviderInfo cpi : providers) {
+        // 创建 ContentProvider，并调用 ContentProvider#attachInfo() -> onCreate()
+        ContentProviderHolder cph = installProvider(context, null, cpi,
+                false /*noisy*/, true /*noReleaseNeeded*/, true /*stable*/);
+        if (cph != null) {
+            cph.noReleaseNeeded = true;
+            results.add(cph);
+        }
+    }
+    try {
+    
+        // 拆炸弹
+        ActivityManager.getService().publishContentProviders(getApplicationThread(), results);
+    } catch (RemoteException ex) {
+        throw ex.rethrowFromSystemServer();
+    }
+}
+
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+ActivityManagerService.java 
+
+public final void publishContentProviders(IApplicationThread caller, List<ContentProviderHolder> providers) {
+                   // ........
+                   
+                   // 移除消息，拆炸弹
+                    if (wasInLaunchingProviders) {
+                        mHandler.removeMessages(CONTENT_PROVIDER_PUBLISH_TIMEOUT_MSG, r);
+                    }
+                    //........
+         
+        }
+    }
+```
+如果没有走到拆炸弹，就会爆炸，导致 ANR。
+
+**疑问：**
+
+通过源码分析，埋炸弹 -> 创建 ContentProvider，并调用其 onCreate() 方法 -> 拆炸弹；因此如果 ContentProvider#onCreate() 方法耗时的话，应该会导致 ANR，但是经过测试，并没有发生 ANR，只是卡在了启动过程中。
+
+**总结：**
+
+`ContentProvider` 的 ANR 与启动过程相关，经过测试，与 ContentProvider#onCreate() 的耗时没有关系，此处存在疑问，按照源码分析来看，应该要有关系的。
+
+`ContentProvider` 相关的 ANR 较少。
+
+###五、总结
+
+1. InputDispatching ANR：主要原因是主线程耗时，卡死等；
+2. Service ANR：主要是 Service#onCreate() 方法耗时；
+3. BroadcastReceiver ANR：主要是 BroadcastReceiver#onReceive() 方法耗时；
+4. ContentProvider ANR：跟启动过程相关，但是经过测试，跟 ContentProvider#onCreate() 耗时没有关系（此处存在疑问）。
+
 ##获取 ANR 信息
 
 [记一次ANR文件的导出](https://blog.csdn.net/denglusha737/article/details/86706909)
@@ -368,3 +450,88 @@ Bug report copied to /Users/yuanwei.bai/bugreport-HMA-AL00-HUAWEIHMA-AL00-2020-1
 ![](images/anr/anr_file.png)
 
 `anr_2020-10-28-17-29-51-750` 都是 txt 文件，此时就能查看 ANR log 信息了。
+
+**备注：**
+
+在某些机型上，发生 ANR 后，通过 `adb bugreport` 得到的文件中可能并没有获取到  `data/anr` 下的所有文件，只获取到了较早的文件，其他文件可以等一段时间（一般很长）后才能获取到。
+
+
+## ANR log信息举例
+
+**点击事件引起的 ANR：**
+
+```
+suspend all histogram:	Sum: 14.335ms 99% C.I. 0.324us-330.879us Avg: 12.294us Max: 2330us
+DALVIK THREADS (38):
+"main" prio=5 tid=1 Runnable
+  | group="main" sCount=0 dsCount=0 flags=0 obj=0x732de720 self=0x7703ac2a00
+  | sysTid=15944 nice=-10 cgrp=default sched=0/0 handle=0x77887649b0
+  | state=R schedstat=( 20843340484 189933036 2286 ) utm=2062 stm=22 core=4 HZ=100
+  | stack=0x7ff11b9000-0x7ff11bb000 stackSize=8MB
+  | held mutexes= "mutator lock"(shared held)
+  at rango.tool.androidtool.experiments.activity.AnrActivity.lambda$onCreate$0(AnrActivity.java:18)
+  at rango.tool.androidtool.experiments.activity.-$$Lambda$AnrActivity$kM8EyMVN9nBptb7Q33tqZYCiYYE.onClick(lambda:-1)
+  at android.view.View.performClick(View.java:6436)
+  at android.view.View$PerformClick.run(View.java:25390)
+  at android.os.Handler.handleCallback(Handler.java:790)
+  at android.os.Handler.dispatchMessage(Handler.java:99)
+  at android.os.Looper.loop(Looper.java:167)
+  at android.app.ActivityThread.main(ActivityThread.java:7145)
+  at java.lang.reflect.Method.invoke(Native method)
+  at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:438)
+  at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:820)
+```
+
+**Service 引起的 ANR：**
+
+```
+"main" prio=5 tid=1 Sleeping
+  | group="main" sCount=1 dsCount=0 flags=1 obj=0x732de720 self=0x7703ac2a00
+  | sysTid=2410 nice=0 cgrp=default sched=0/0 handle=0x77887649b0
+  | state=S schedstat=( 312526781 41501879 354 ) utm=21 stm=10 core=2 HZ=100
+  | stack=0x7ff11b9000-0x7ff11bb000 stackSize=8MB
+  | held mutexes=
+  at java.lang.Thread.sleep(Native method)
+  - sleeping on <0x00484db1> (a java.lang.Object)
+  at java.lang.Thread.sleep(Thread.java:373)
+  - locked <0x00484db1> (a java.lang.Object)
+  at java.lang.Thread.sleep(Thread.java:314)
+  at rango.tool.androidtool.service.TestService.onCreate(TestService.java:63)
+  at android.app.ActivityThread.handleCreateService(ActivityThread.java:3825)
+  at android.app.ActivityThread.-wrap5(ActivityThread.java:-1)
+  at android.app.ActivityThread$H.handleMessage(ActivityThread.java:1876)
+  at android.os.Handler.dispatchMessage(Handler.java:106)
+  at android.os.Looper.loop(Looper.java:167)
+  at android.app.ActivityThread.main(ActivityThread.java:7145)
+  at java.lang.reflect.Method.invoke(Native method)
+  at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:438)
+  at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:820)
+```
+
+**BroadcastReceiver 引起的 ANR：**
+
+```
+"main" prio=5 tid=1 Sleeping
+  | group="main" sCount=1 dsCount=0 flags=1 obj=0x732de720 self=0x7703ac2a00
+  | sysTid=29013 nice=-10 cgrp=default sched=0/0 handle=0x77887649b0
+  | state=S schedstat=( 1800185996 207518475 1867 ) utm=163 stm=17 core=0 HZ=100
+  | stack=0x7ff11b9000-0x7ff11bb000 stackSize=8MB
+  | held mutexes=
+  at java.lang.Thread.sleep(Native method)
+  - sleeping on <0x0ca0a298> (a java.lang.Object)
+  at java.lang.Thread.sleep(Thread.java:373)
+  - locked <0x0ca0a298> (a java.lang.Object)
+  at java.lang.Thread.sleep(Thread.java:314)
+  at rango.tool.androidtool.receiver.TestBroadcastReceiver.onReceive(TestBroadcastReceiver.java:29)
+  at android.app.ActivityThread.handleReceiver(ActivityThread.java:3672)
+  at android.app.ActivityThread.-wrap18(ActivityThread.java:-1)
+  at android.app.ActivityThread$H.handleMessage(ActivityThread.java:1871)
+  at android.os.Handler.dispatchMessage(Handler.java:106)
+  at android.os.Looper.loop(Looper.java:167)
+  at android.app.ActivityThread.main(ActivityThread.java:7145)
+  at java.lang.reflect.Method.invoke(Native method)
+  at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:438)
+  at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:820)
+```
+
+**`ContentProvider` 没有找到触发 ANR 的方法。**
