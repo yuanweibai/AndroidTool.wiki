@@ -232,22 +232,7 @@ ssh-keygen -t rsa -b 4096 -C "your_email@example.com"  # 生成新的ssh key，�
 Enter file in which to save the key (/Users/{username}/.ssh/id_rsa): id_rsa_github
 ```
 
-#### 3.新密钥添加到 `ssh agent` 中
-
-默认只添加了id_rsa，因此需要将新的ssh key 添加
-
-```
-ssh-add -K ~/.ssh/id_rsa_github
-```
-
-如果添加报错：Could not open a connection to your authentication agent，尝试以下命令
-
-```
-ssh-agent bash
-ssh-add -K ~/.ssh/id_rsa_github
-```
-
-####4.修改config文件
+####3.修改config文件
 
 在~/.ssh目录下找到config文件，如果没有就创建
 
@@ -267,17 +252,49 @@ IdentityFile ~/.ssh/id_rsa
 # Rango github(yuanwei204@gmail.com)
 Host git@github.com
 HostName https://github.com
-User git
+User github
 IdentityFile ~/.ssh/id_rsa_github
 ```
 
-很明显，配置了两个 `ssh key`。
+很明显，配置了两个 `ssh key`，两个 User 是不同的。
+
+#### 4.新密钥添加到 `ssh agent` 中
+
+默认只添加了id_rsa，因此需要将新的ssh key 添加
+
+```
+ssh-add -K ~/.ssh/id_rsa_github
+```
+
+如果添加报错：Could not open a connection to your authentication agent，尝试以下命令
+
+```
+ssh-agent bash
+ssh-add -K ~/.ssh/id_rsa_github
+```
+
+也可以不加 `-K`，直接 `ssh-add ~/.ssh/id_rsa_github`
 
 #### 5.测试
 
 ```
 ssh -T git@github.com
 ```
+
+####备注：
+
+当出现以下问题：
+
+```
+git@github.com: Permission denied (publickey).
+fatal: Could not read from remote repository.
+
+Please make sure you have the correct access rights
+and the repository exists.
+```
+
+重新执行上述第四步，即 `ssh-add ~/.ssh/id_rsa_github`，`id_rsa_github` 是对应仓库的 `ssh` 密钥。
+
 
 ### 二、Https 方式
 
