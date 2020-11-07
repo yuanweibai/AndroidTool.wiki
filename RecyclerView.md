@@ -311,8 +311,13 @@ public abstract class BaseRecyclerViewAdapter extends RecyclerView.Adapter<ViewW
     }
 
     public void append(int position, List<BaseItemData> items) {
+        boolean isNotifyAll = position == mItems.size()
         mItems.addAll(items);
-        notifyItemRangeChanged(position, items.size());
+        if(isNotifyAll){
+            notifyDataSetChanged()
+        }else{
+            notifyItemRangeChanged(position, items.size());
+        }
     }
 
     public void remove(int position) {
@@ -400,6 +405,11 @@ for (WalletHistoryBean.DataBean.RewardListBean rewardItem : walletHistoryBean.ge
 }
 recyclerAdapter.append(items);
 ```
+
+**备注：**
+
+`notifyItemRangeChanged()` 此方法要注意，当在最后一个元素后添加新的元素时，必须使用 `notifyDataSetChanged()` 来刷新，否则新的元素并不会显示出来；`notifyItemRangeChanged()` 只适合在**中间**插入的时候更新，必须是中间，即新的元素必须在最后一个元素以内。
+
 `BaseItemType` 用于判断创建哪种 `View`，因为在一个 `RecyclerView` 中可能存在多种 `View` 的 `item`。
 
 `Adapter` 也是可以监听到各种 `notify` 操作，**利用 `Adapter#registerAdapterDataObserver()` 方法，**如下：

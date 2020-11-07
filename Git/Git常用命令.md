@@ -309,15 +309,15 @@ and the repository exists.
 
 - 打开 `钥匙串访问` 应用，这是 `Mac` 自带的，并搜索 `git`，如下：
 
-![](images/git/keychain_git.png)
+![](images/keychain_git.png)
 
 - 选中 `github.com`，右键，点击 `显示简介`，如下：
 
-![](images/git/github_password.png)
+![](images/github_password.png)
 
 - 点击 `显示密码`，此时应该要输入电脑的登陆密码，如下：
 
-![](images/git/github_password_successful.png)
+![](images/github_password_successful.png)
 
 - 这样就看到密码了。
 
