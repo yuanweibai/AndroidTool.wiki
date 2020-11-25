@@ -295,6 +295,52 @@ and the repository exists.
 
 重新执行上述第四步，即 `ssh-add ~/.ssh/id_rsa_github`，`id_rsa_github` 是对应仓库的 `ssh` 密钥。
 
+**上述问题的原因：**
+
+一般是因为电脑重启了，就会造成这个问题，导致 ssh 失效。这是因为从 macOS Sierra 10.12.2 以后，SSH 的配置内容更新了，默认不会主动添加 SSH 密钥到钥匙串中，也不会主动从 ssh-agent 加载密钥，详情请参考[官方文档](https://developer.apple.com/library/archive/technotes/tn2449/_index.html)
+
+**解决方案：**
+
+在 .ssh/config 中加入两项配置，如下：
+
+```
+#加载到 ssh-agent
+AddKeysToAgent yes
+
+# 添加到用户钥匙串
+UseKeychain yes
+```
+
+config 最终的内容，如下：
+
+```
+# iHandy gitlab(yuanwei.bai@infinigames.mobi)
+Host git@gitlab.com
+HostName https://git.infinigames.cn
+User git
+IdentityFile ~/.ssh/id_rsa
+
+# 加载到 ssh-agent
+AddKeysToAgent yes
+
+# 添加到用户钥匙串
+UseKeyChain yes
+
+
+
+
+# Rango github(yuanwei204@gmail.com)
+Host git@github.com
+HostName https://github.com
+User github
+IdentityFile ~/.ssh/id_rsa_github
+
+#加载到 ssh-agent
+AddKeysToAgent yes
+
+# 添加到用户钥匙串
+UseKeychain yes
+```
 
 ### 二、Https 方式
 

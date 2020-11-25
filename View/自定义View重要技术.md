@@ -715,6 +715,9 @@ boolean draw(Canvas canvas, ViewGroup parent, long drawingTime) {
 2. 在该 ViewGroup 的构造方法中调用 setWillNotDraw(false)，will not draw 就是要不要跳过 draw() 方法，false 代表不跳过，即按照正常流程，从 draw() 方法开始绘制。
 3. 如果需要写一些绘制代码，优先考虑放在 onDraw() 方法中，因为 Android 有一些相关优化，在不需要重绘的情况，自动跳过 onDraw() 方法来提高效率。
 
+## 硬件加速注意的点
+
+1. 绘制 Path 时，可能会卡卡的，此时考虑关闭硬件加速试试（`setLayerType(LAYER_TYPE_SOFTWARE, null)`），尤其是有贝塞尔曲线的时候。
 
 
  

@@ -481,3 +481,181 @@ public static void loop() {
 从而得出一个**结论：**局部变量只有在该方法执行完，或者该局部变量被重新赋值之后，才会变成垃圾对象，被虚拟机回收，否则该局部变量对象就一直被当前线程所持有。
 
 
+##手机系统给应用分配的内存
+
+**获取手机内存分配情况的方法：**
+
+```
+object Devices {
+
+    fun logMemoryInfo() {
+        val rt = Runtime.getRuntime()
+        val maxMemory = rt.maxMemory() / (1024 * 1024)
+        Log.e("App-MaxMemory:", maxMemory.toString())
+        val activityManager: ActivityManager = (ToolApplication.getContext().getSystemService(Context.ACTIVITY_SERVICE)) as ActivityManager
+        Log.e("App-MemoryClass:", activityManager.memoryClass.toString())
+        Log.e("App-LargeMemoryClass:", activityManager.largeMemoryClass.toString())
+
+
+        val memoryInfo = ActivityManager.MemoryInfo()
+        activityManager.getMemoryInfo(memoryInfo)
+        Log.e("System-totalMemory:", (memoryInfo.totalMem / (1024 * 1024)).toString())
+        Log.e("System-availMemory:", (memoryInfo.availMem / (1024 * 1024)).toString())
+        Log.e("System-threshold:", (memoryInfo.threshold / (1024 * 1024)).toString())
+        Log.e("System-lowMemory:", memoryInfo.lowMemory.toString())
+    }
+}
+```
+
+`Xiaomi-MI-MAX-Android-7.1.1` 的内存分配情况
+```
+当前应用的内存情况
+E/App-MaxMemory: 512 ------代表当前应用可以用的最大内存，超过此内存就会 OOM
+E/App-MemoryClass: 192 ----- 未开启 largeHeap  的最大内存
+E/App-LargeMemoryClass: 512 ------- 开启 largeHeap  的最大内存
+
+手机系统的总内存情况
+E/System-totalMemory: 3596 ----- 系统的总内存大小
+E/System-availMemory: 1720 ----- 目前系统可用的总内存大小
+E/System-threshold:  216  ----- 当可用内存低于此值时，系统就会进入低内存模式运行
+E/System-lowMemory: false ----- 目前系统是不是处于低内存模式
+```
+
+`HUAWEI-Android-10` 的内存分配情况
+```
+当前应用的内存情况
+E/App-MaxMemory:: 512
+E/App-MemoryClass:: 384
+E/App-LargeMemoryClass:: 512
+
+手机系统的总内存情况
+E/System-totalMemory:: 5639
+E/System-availMemory:: 2669
+E/System-threshold:: 216
+E/System-lowMemory:: false
+```
+
+**开启 largeHeap 的方法：**
+
+```
+<application
+        ...
+        android:largeHeap="true"
+        ...>
+        ...
+</application>
+```
+
+**总结：**
+
+正常情况下，系统给应用分配的内存时 192M、384M等，但不超过 512M。当开启 largeHeap 后，最大内存是 512M，超过此值就会内存溢出（OOM）。
+
+##图片占用的内存大小
+
+JVM 中的图片占用的内存大小：
+
+**公式：**
+
+```
+JVM 中占用的内存 ＝ bitmap的宽 ＊ bitmap 的高 ＊ 单位像素在 JVM 内存中占用的字节数；
+```
+图片在 **硬盘** 上占用的大小 **不等于** JVM 中占用的内存大小。往往图片在 JVM 中占用的内存要大很多。
+
+###一、单位像素在 JVM 内存中占用的字节数
+
+单位像素在 JVM 内存中占用的字节数与图片的色彩模式有关系，色彩模式分为`A-alpha`、`R-red`、`G-green`、`B-blue`，即透明度、红、绿、蓝。
+
+此色彩模式由 `BitmapFactory.Options#inPreferredConfig` 决定，共有如下六个值：
+
+1. `Bitmap.Config.ALPHA_8`: 只有透明度，单位像素占用8位（8 bit），即一个字节（1 B） 
+2. `Bitmap.Config.RGB_565`: 没有透明度，只有红、绿、蓝色彩通道，单位像素占用16位（5+6+5），即2个字节（2 B）
+3. `Bitmap.Config.ARGB_4444`: 单位像素占用16位（4+4+4+4），即2个字节（2B），但是此值在 API 19 以上就遗弃了，自动转成 `Bitmap.Config.ARGB_8888`
+4. `Bitmap.Config.ARGB_8888`: 单位像素占用32位（8+8+8+8），即4个字节（4B）
+5. `Bitmap.Config.RGBA_F16`: 单位像素占用8个字节，此值一般不用
+6. `Bitmap.Config.HARDWARE`: 此值也一般用不到
+
+Android 在加载图片时，默认情况下，都是采用 `Bitmap.Config.ARGB_8888` 模式，所以**默认情况下，单位像素占用的内存大小就是4个字节。**
+
+**举例：**
+
+如一个图片是 1080*1920，则默认情况下，在 JVM 中占用的内存大小如下：
+
+```
+1080*1920*4 = 8294400 字节 = 8100KB = 7.91M
+```
+
+因此在一个标准屏（1080*1920）的手机上，跟手机屏一样大小的图，在 JVM 内存中占用的大小就是 **7.91M**，这是很可怕的，系统最多给整个应用分配的内存才是 **512M**。
+
+###二、优化方案
+
+####2.1 利用 BitmapFactory 创建 Bitmap 的情况
+
+**正常创建：**
+
+```
+val bitmap = BitmapFactory.decodeResource(resources, R.drawable.test_big_picture)
+```
+这种方法采用的色彩格式是默认的，即 `Bitmap.Config.ARGB_8888`，因此单位像素占用 4个字节。
+
+**改进：**
+
+```
+val options = BitmapFactory.Options()
+options.inPreferredConfig = Bitmap.Config.RGB_565
+val bitmap = BitmapFactory.decodeResource(resources, R.drawable.test_big_picture, options)
+```
+此方法是规定了色彩格式是 `Bitmap.Config.RGB_565`，其他格式我们也用不到了， `Bitmap.Config.ARGB_4444` 在 API 19 以上就被遗弃了，不能用了，设置成 `Bitmap.Config.ARGB_4444` 不管用，会自动转成 `Bitmap.Config.ARGB_8888`。
+
+`Bitmap.Config.RGB_565` 适合在没有透明度的情况下，如果图片有透明度，则会自动转成 `Bitmap.Config.ARGB_8888`。
+
+**扩展：**
+
+当一个有透明度的图片，其实我们不需要透明度，可以给此图片加个白色底或者黑色底，此时我们可以这样做，如下：
+
+```
+public static Bitmap getBitmap() {
+    Bitmap bitmap = BitmapFactory.decodeResource(PigFarmApplication.getContext().getResources(), R.drawable.pig_1);
+    
+    Bitmap convertedBitmap = Bitmap.createBitmap(bitmap.getWidth(), bitmap.getHeight(), Bitmap.Config.RGB_565);
+    //创建一个画布
+    Canvas canvas = new Canvas(convertedBitmap);
+    Paint paint = new Paint();
+    
+    //黑色底
+    paint.setColor(Color.BLACK);
+    canvas.drawBitmap(bitmap, 0, 0, paint);
+    bitmap.recycle();
+    return convertedBitmap;
+}
+```
+
+####2.2 Glide 加载图片的情况
+
+Glide 默认是采用 `Bitmap.Config.ARGB_8888` 色彩格式的，即单位像素占用 4个字节。因此可以更改此色彩模式，方法如下：
+
+```
+@GlideModule
+public class PigFarmGlideModule extends AppGlideModule {
+ 
+    @Override
+    public void applyOptions(@NonNull Context context, GlideBuilder builder) {
+ 
+        RequestOptions requestOptions = new RequestOptions();
+        requestOptions.diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
+                .dontAnimate()
+                .dontTransform()
+                .format(DecodeFormat.PREFER_RGB_565);
+        builder.setDefaultRequestOptions(requestOptions);
+    }
+}
+```
+
+但是在 Android 8.0 以上，`DecodeFormat.PREFER_RGB_565` 不会在用了，详情看注释，如下：
+
+```
+   * <p>On Android O+, this format will will use ARGB_8888 only when it's not possible to use
+   * {@link android.graphics.Bitmap.Config#HARDWARE}.
+   */
+  PREFER_RGB_565;
+```
+
