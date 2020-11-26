@@ -659,3 +659,89 @@ public class PigFarmGlideModule extends AppGlideModule {
   PREFER_RGB_565;
 ```
 
+####2.3 调整 Bitmap 的大小防止OOM
+
+图片的宽和高缩小，占用的内存大小就会跟着缩小。
+
+**通过 Matrix 来缩放图片：**
+
+```
+fun getScaledBitmap(bitmap: Bitmap, width: Int, height: Int): Bitmap {
+    val w = bitmap.width
+    val h = bitmap.height
+    val matrix = Matrix()
+    val scaleW = width.toFloat() / w
+    val scaleH = height.toFloat() / h
+    matrix.postScale(scaleW, scaleH)
+    return Bitmap.createBitmap(bitmap, 0, 0, w, h, matrix, true)
+}
+```
+此方案可以放大也可以缩小，也可以以任意比例放大缩小。
+
+**通过 BitmapFactory.Options 来缩小图片：**
+
+```
+fun getScaledBitmap(resId: Int): Bitmap {
+    val options = BitmapFactory.Options()
+    //长和宽变位原来的四分之一
+    options.inSampleSize = 4
+    options.inPreferredConfig = Bitmap.Config.RGB_565
+    return BitmapFactory.decodeResource(ToolApplication.getContext().resources, resId, options)
+}
+```
+此方案只能缩小，不能放大，关键是由 Options.inSampleSize 来决定的，此参数的官方解释如下：
+
+```
+/**
+ * If set to a value > 1, requests the decoder to subsample the original
+ * image, returning a smaller image to save memory. The sample size is
+ * the number of pixels in either dimension that correspond to a single
+ * pixel in the decoded bitmap. For example, inSampleSize == 4 returns
+ * an image that is 1/4 the width/height of the original, and 1/16 the
+ * number of pixels. Any value <= 1 is treated the same as 1. Note: the
+ * decoder uses a final value based on powers of 2, any other value will
+ * be rounded down to the nearest power of 2.
+ */
+public int inSampleSize;
+```
+翻译过来就是 inSampleSize 只能大于等于1，否则就按1来处理，且必须是2的整数倍，否则就会向下取最接近的2的整数倍的数，如下：
+
+> inSampleSize = 0，最终就按 1 来处理
+> 
+> inSampleSize = 3, 最终就按 2 来处理
+> 
+> inSampleSize = 7, 最终就按 6 来处理
+> 
+> inSampleSize = 10, 这是正确的写法，最终也是按 10 来处理
+
+inSampleSize 代表的是宽和高分别缩小为原来的 1/inSampleSize，如下：
+
+> 原图：width = 100, height = 400
+> 
+> inSampleSize = 4
+> 
+> 缩小后的图：width = 25，height = 100
+
+**扩展：**
+
+`Options#inJustDecodeBounds = true` 属性可以提高性能，如下：
+
+```
+/**
+ * If set to true, the decoder will return null (no bitmap), but
+ * the <code>out...</code> fields will still be set, allowing the caller to
+ * query the bitmap without having to allocate the memory for its pixels.
+ */
+public boolean inJustDecodeBounds;
+```
+
+翻译过来就是不创建 Bitmap，也能获取到此 Bitmap 的宽和高，如下：
+
+```
+val options = BitmapFactory.Options()
+options.inJustDecodeBounds = true
+val bitmap = BitmapFactory.decodeResource(ToolApplication.getContext().resources, resId, options) // 此时获取的 bitmap 等于 null
+val width = options.outWidth    // 图片的宽
+val height = options.outHeight  // 图片的高
+```
+
