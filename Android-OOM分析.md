@@ -745,3 +745,12 @@ val width = options.outWidth    // 图片的宽
 val height = options.outHeight  // 图片的高
 ```
 
+**在 xml 中指定 ImageView 的宽高，会不会改变 Bitmap 的大小？**
+
+答案：不会
+
+1. ImageView 先通过 resId 获取到 BitmapDrawable，此时在内存中已经加载了该图片，且该图片是原始大小；
+2. ImageView 在绘制的时候，会根据 scaleType 来定义一个 Matrix ，从而利用 canvas.concat(matrix) 方法，来缩放图片。
+
+总结：图片的宽高不会因为 ImageView 的宽高而改变，在内存中始终存在一份原始大小的图片。
+
