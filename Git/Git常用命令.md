@@ -368,6 +368,32 @@ UseKeychain yes
 - 这样就看到密码了。
 
 
+## 回退 commit
+
+####1. 通过 commitId 回退
+
+此方法适用于任何回退，**merge与同一个分支**
+
+```
+git reset --hard commitId
+```
+
+如：
+```
+git reset --hard 4d4890291
+```
+
+####2. 通过 HEAD^ 回退
+
+此方法只适用于同一个分支的回退。
+
+```
+git reset --hard HEAD^
+```
+
+**^** 的个数代表回退的版本数。
+
+
 
 ---------
 ---------
