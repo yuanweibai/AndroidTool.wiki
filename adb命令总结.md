@@ -105,3 +105,35 @@ Display #0 (activities from top to bottom):
 如图：
 
 ![](images/任务栈.png)
+
+###四、获取手机上应用的安装包（apk）
+
+命令如下：
+
+```
+adb shell pm path packageName // 找到packageName对应apk的路径
+adb pull apk路径  // 把apk复制到电脑上
+```
+
+举例：
+
+```
+➜  adb shell pm path rango.tool.androidtool
+package:/data/app/rango.tool.androidtool-Q-i5f5pagF7GvNovval75Q==/base.apk
+➜  adb pull /data/app/rango.tool.androidtool-Q-i5f5pagF7GvNovval75Q==/base.apk
+/data/app/rango.tool.androidtool-Q-i5f5pagF7GvNovval75Q==/...le pulled, 0 skipped. 19.9 MB/s (17911982 bytes in 0.860s)
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+

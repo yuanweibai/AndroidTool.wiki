@@ -76,11 +76,11 @@ new InnerClass{
 
 类的初始化顺序是按照一个规则的，规则如下：
 
-**类加载时（编译期？）：**
+**类加载时：**
 
 执行 `static` 修饰的变量或代码块，如果有多个 `static` 修饰的变量或代码块，则按照其定义顺序来执行，如果父类中也有静态变量或代码块，则先执行父类中的静态变量或代码块，然后执行子类中的静态变量或者代码块。
 
-**运行期：**
+**运行期：** 从父类开始执行
   
 1. 先执行非静态的成员变量的初始化，即在定义的时候，会给变量初始化值，如果没有，则有其默认值；
 2. 执行非静态代码块；
@@ -92,6 +92,60 @@ new InnerClass{
 
 1. 如果子类中需要显式（即：super(...)）的去调用父类的构造方法，则只能在此类的构造方法体的第一行就去调用super(…)，否则会报错；
 2. 如果此类构造方法中调用了super（...），则先执行指定的父类构造方法，然后在执行此类的构造方法；如果没有调用super，也会去调用父类默认的无参构造方法，然后在执行此类的构造方法；
+
+**举例：**
+
+```
+public class Person {
+
+    public Person(String name) {
+        System.out.println("1");
+    }
+
+    {
+        System.out.println("2");
+    }
+
+    static {
+        System.out.println("3");
+    }
+}
+
+public class Bob extends Person {
+
+    public Bob() {
+        super("Bob");
+        System.out.println("4");
+    }
+
+    {
+        System.out.println("5");
+    }
+
+    static {
+        System.out.println("6");
+    }
+}
+
+public class Main {
+    public static void main(String[] args) {
+        new Bob();
+    }
+}
+```
+
+上述代码的输出结果如下：
+>3
+>
+>6
+>
+>2
+>
+>1
+>
+>5
+>
+>4
 
 ###二、变量
 
