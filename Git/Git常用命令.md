@@ -105,7 +105,7 @@ git submodule add <git 仓库 url> <submodule在该项目中的名字>
 git submodule add https://github.com/yuanweibai/GitTest.git LibGitTest
 ```
 
-此命令执行过后，就会在当前目录下生成一个 `LibGitTest` 的文件夹存放 `GitTest` 项目；因此一般都会先在项目的根目录下创建一个 `libs` 的文件夹，用于存放所有的子模块，我们就可以先切换到 `libs` 的目录下，在添加子模块。
+此命令执行过后，就会在当前目录下生成一个 `LibGitTest` 的文件夹存放 `GitTest` 项目；因此一般都会先在项目的根目录下创建一个 `libs` 的文件夹，用于存放所有的子模块，我们就可以直接 `libs/LibGitTest` 就可以了。
 
 首次克隆带有子模块的项目需要初始化以及更新子模块，命令如下：
 

@@ -12,6 +12,8 @@
 
 ###一、进程的分类
 
+[Android 官方----进程和应用生命周期](https://developer.android.com/guide/components/activities/process-lifecycle?hl=zh-cn)
+
 进程分为5个等级，在内存不足的情况下，`Android	` 会将等级低的进程关闭，为等级高的进程提供内存。
 从等级高--->等级低分别为以下五种：
 ####1. 前台进程

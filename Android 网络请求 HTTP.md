@@ -555,6 +555,12 @@ http://dev-colorphone-service.appcloudbox.net/user/UUAIMAVYVJJDC/reviewed_shows?
 ----
 ----
 
+## https 原理解析
+
+[写一篇最好懂的HTTPS讲解](https://juejin.cn/post/6925296374628122632)
+
+`https` 就是通过**对称加密与非对称加密相结合的方式**；对信息进行加密，安全可靠。但是 `https` 需要到对应的云服务（如：阿里云）申请 `CA` 证书，需要花钱的。
+
 ## 网络框架
 
 [Android网络编程](https://blog.csdn.net/itachi85/article/details/50982995)

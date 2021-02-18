@@ -120,7 +120,7 @@ Runner registered successfully. Feel free to start it, but if it's running alrea
 
 ```
 cd ~
-gitlab-runner install
+gitlab-runner install // 如果已经安装，可以跳过此步骤
 gitlab-runner start
 ```
 
