@@ -535,3 +535,8 @@ DALVIK THREADS (38):
 ```
 
 **`ContentProvider` 没有找到触发 ANR 的方法。**
+
+
+## 常见的ANR
+
+### SharedPre
