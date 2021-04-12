@@ -428,6 +428,12 @@ public static void waitToFinish() {
 
 当然也有解决此 `ANR` 的方案，那就是通过反射的方式清空 `QueuedWork` 中的任务队列。具体方案请看 [剖析 SharedPreference apply 引起的 ANR 问题](https://mp.weixin.qq.com/s?__biz=MzI1MzYzMjE0MQ==&mid=2247484387&idx=1&sn=e3c8d6ef52520c51b5e07306d9750e70&scene=21#wechat_redirect)。
 
+**ANR 举例：**
+
+![](images/ANR_sharedPreferences.png)
+
+可以看到在 `ActivityThread#handleSleeping()` 中调用了 `QueuedWork.waitToFinish()` 方法，导致主线程就会一直等待，当此时发生触摸事件，就很容易导致 `ANR`。
+
 ###SharedPreferences 是否可以跨进程
 
 ```

@@ -1,0 +1,111 @@
+
+
+
+加固前的启动速度：
+
+首次安装打开：5s649ms
+进程杀死打开：3s
+
+
+网易：
+
+wangyi_after_only_dex_signed.apk:
+
+只对dex进行了加固，即加壳
+
+包体积变化：39M -> 40.1M，增大 1.1M
+dex 文件变化：三个 dex 文件合成一个 dex
+libs 中 so 文件变化：
+unity 代码变化：
+res 变化：
+assets 变化：
+jadx 反编译：看不到核心代码，且无三方库的代码，只能看到壳的代码：com.netease.nis.wrapper
+apktool 反编译：失败，没有任何反编译出的文件
+二次打包：
+能否脱壳：
+
+启动速度变化:
+首次安装打开：6s68ms
+进程杀死打开：4s254ms
+
+
+
+
+
+
+360 免费版：
+
+match_360_signed.apk
+
+包体积变化：39M -> 39.1M，增大 108.1K
+dex 文件变化：三个 dex，dex2 和 dex3 没了，且 dex1 变化很小，但是在 assets 下新增两个 so文件：libjiagu.so 和 libjiagu_x86.so
+libs 中 so 文件变化：无
+unity 代码变化：无
+res 变化：无
+assets 变化：新增两个 so文件：libjiagu.so 和 libjiagu_x86.so
+jadx 反编译：看不到核心代码，且无三方库的代码，有壳的代码：com.stub.StubApp，还有一些其他无关要紧的代码
+apktool 反编译：可以反编译成功，但是没有核心代码
+二次打包：
+能否脱壳：
+
+
+启动速度变化:
+首次安装打开：6s986ms
+进程杀死打开：4s348ms
+
+
+
+
+
+
+百度免费版：
+
+包体积变化：39M -> 39.6M，增大 648.8K
+dex 文件变化：三个 dex 都变小了一些(不到1M)，在 assets 下新增一些类似 sagittarius61.jar 的文件，且在根目录下新增一个dex: classes.sagittarius6.dex
+libs 中 so 文件变化：新增一个 libsagittarius6.so 文件
+unity 代码变化：无
+res 变化：无
+assets 变化：新增一些类似 sagittarius61.jar 的文件
+jadx 反编译：看不到核心代码，但是有第三方库的代码，与壳的代码
+apktool 反编译：可以反编译成功，有一些第三方库的 smail 文件，但是没有核心代码
+二次打包：
+能否脱壳：
+
+启动速度变化:
+
+在samsung手机上打开就崩了，在小米11上没问题
+
+
+
+腾讯免费版：
+
+包体积变化：39M -> 40.4M，增大 1.4M
+dex 文件变化：三个 dex 都变小了很多（剩余不到 1M），在 assets 下新增了四个文件：0OO01|11(估计是二进制文件)、libshellx-super.2019.so、o00o.dat、tosversion等；在 libs 下新增了两个 so 文件：libshell-super.2019.so、libshella-4.1.0.29.so
+libs 中 so 文件变化：新增了两个 so 文件，libshell-super.2019.so、libshella-4.1.0.29.so
+unity 代码变化：无
+res 变化：无
+assets 变化：新增了四个文件：0OO01|11(估计是二进制文件)、libshellx-super.2019.so、o00o.dat、tosversion等
+启动速度变化：
+jadx 反编译：看不到核心代码，且无第三方库的代码，只有一些壳的代码
+apktool 反编译：可以反编译成功，但是没有核心代码，只有一些壳的smail代码
+二次打包：
+能否脱壳：
+
+启动速度变化:
+首次安装打开：8s23ms
+进程杀死打开：3s435ms
+
+
+结论：
+
+
+网易付费版更可靠，且利用 apktool 反编译直接失败。jadx 反编译后看不到核心代码。正常情况下是很难脱壳的。启动速度会增加1s左右。
+
+
+免费版基本都可以脱壳，且兼容性可能存在问题（百度的就有问题，部分机型打开就崩溃）；010有做过对360免费版脱壳；且可以反编译，但是看不到核心代码。启动速度都会有1s~3s的增长。
+
+
+
+
+
+
