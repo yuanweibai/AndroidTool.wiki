@@ -22,7 +22,7 @@ org.json.JSONStringer.string(JSONStringer.java:344)
 
 **根本原因：**
 
-不在程序申请的内存过大，而是剩余的内存不足；而往往**内存泄漏**就会导致程序占用的内存越来越大，最后导致剩余的内存不足，从而引发 `OOM`。
+程序申请的内存过大，而是剩余的内存不足；而往往**内存泄漏**就会导致程序占用的内存越来越大，最后导致剩余的内存不足，从而引发 `OOM`。
 
 当然，如果程序申请一个很大很大的内存，只要超过剩余内存，也会发生 `OOM`，这属于极端例子了。
 
@@ -38,7 +38,7 @@ org.json.JSONStringer.string(JSONStringer.java:344)
 
 ###一、 非 `Application` 类型的 `Context` 造成的内存泄漏
 
-`Application` 类型的 `Context` 的生命周期是最长的，跟程序的生命周一样长，因此它不会造成内存泄漏。
+`Application` 类型的 `Context` 的生命周期是最长的，跟程序的生命周期一样长，因此它不会造成内存泄漏。
 
 
 **场景1：**定义了静态的 `Activity`、`Fragment`、`View`等直接持有 `Context` 对象的引用或者间接持有 `Context` 对象的引用的对象。
@@ -246,7 +246,9 @@ for (;;) {
 }
 ```
 
-当 `MessageQueue` 中没有新的消息时，当前线程就会被阻塞；**同时上一条被回收的消息会暂时被当前`Looper` 持有，即 `msg` 虽然被清空内容，并放入消息池了，但是仍然被当前 `Looper` 所持有，直到 `msg` 再次被赋值。**
+**备注：**
+
+`MessageQueue` 中会持有一条消息的引用，当 `MessageQueue` 中没有新的消息时，当前线程就会被阻塞；**同时上一条被回收的消息会暂时被当前`MessageQueue` 持有，间接的被 `Looper` 持有，即 `message` 虽然被清空内容，并放入消息池了，但是仍然被当前 `Looper` 所持有，直到 `message` 再次被赋值。**
 
 
 ###五、DialogFragment 造成的内存泄漏
