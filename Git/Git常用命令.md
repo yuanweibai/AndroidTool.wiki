@@ -500,6 +500,10 @@ Host key verification failed.
 
 上述信息表明 `/.ssh/known_hosts` 文件不行的，即需要更新，更新命令如下：
 
+>ssh-keygen -R 54.223.155.233
+
+如下：
+
 ```
 yuanwei.bai@~> ssh-keygen -R 54.223.155.233
 # Host 54.223.155.233 found: line 1
@@ -515,3 +519,16 @@ PING git.infinigames.cn (54.223.155.233): 56 data bytes
 64 bytes from 54.223.155.233: icmp_seq=0 ttl=46 time=8.285 ms
 64 bytes from 54.223.155.233: icmp_seq=1 ttl=46 time=7.432 ms
 ```
+
+**如果上述还没有解决问题，并使用上述命令后，发生类似如下错误：**
+
+```
+54.223.155.233 not found in /Users/yuanwei.bai/.ssh/known_hosts
+```
+
+**解决方案：**
+
+1. 删除 `/Users/yuanwei.bai/.ssh/known_hosts` 文件
+2. 切到 git 项目路径，利用命令 `git fetch` 获取一下项目最新代码信息，就会在原来的位置重新生成一个 `known_hosts` 文件
+3. 就应该没问题了。
+
