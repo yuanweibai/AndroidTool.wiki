@@ -399,6 +399,34 @@ public class MyDialog extends Dialog {
 
 如上所示，三个方法都必须是空实现。
 
+**上述解决内存泄漏的方法会导致的问题：**
+
+上述两种解决方法会导致 `DialogFragment` 通过 `back` 物理键销毁的时候销毁不了，即表现如下：
+
+>1. 显示一个 DialogFragment
+>2. 按 back 物理键，DialogFragment 消失
+>3. 跳转到其他 Activity，再返回当前 Activity
+>4. 发现刚刚弹出的 DialogFragment 又出现了
+
+为了解决此问题，我们需要在 `DialogFragment` 中监听 `back` 物理键，具体方法如下：
+
+```
+@Override
+public void onActivityCreated(Bundle savedInstanceState) {
+    super.onActivityCreated(savedInstanceState);
+    
+    getDialog().setOnKeyListener((dialogInterface, keyCode, keyEvent) -> {
+        if (keyEvent.getAction() == KeyEvent.ACTION_UP && keyCode == KeyEvent.KEYCODE_BACK) {
+            onBackPressed(); // 此方法是自己定义的，自己实现
+            return true;
+        }
+        return false;
+    });
+}
+```
+
+在 `onBackPressed()` 方法中写自己的逻辑，销毁 `DialogFragment`。
+
 ###六、动画造成的内存泄漏
 
 当写出一个**时间特长**或者**周期性**的动画，就有可能会造成内存泄漏。
