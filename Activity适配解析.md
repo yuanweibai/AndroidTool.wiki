@@ -68,12 +68,14 @@ xxxhdpi（超超超高）~640dpi<br>
 - <b>px：</b>像素，物理上的绝对单位。1px代表屏幕上一个物理的像素点；px单位不被建议使用，因为同样100px的图片，在不同手机上显示的实际大小可能不同，如下图所示（图片来自android developer guide，下同）。<br>
 ![inline 100%](images/5.png)<br>
 偶尔用到px的情况，是需要画1像素表格线或阴影线的时候，用其他单位如dp会显得模糊。
-- <b>px和dp的换算公式是</b> dp=（dpi/160）*px。
+
+- <b>px和dp的换算公式是</b> dp=px / (dpi/160)。
 <br>mdpi区间的手机，dp=px
 <br>hdpi区间的手机， dp=px/1.5
 <br>xhdpi区间的手机，dp=px/2
 <br>**xxhdpi区间的手机，dp=px/3**
 <br>xxxhdpi区间的手机，dp=px/4
+
 - <b>sp：</b>与缩放无关的抽象像素Scale-Independent Pixels，可以根据文字大小首选项自动进行缩放。Google推荐我们使用12sp以上的大小，通常可以使用12sp，14sp，18sp，22sp，最好不要使用奇数和小数。sp和dp很类似但唯一的区别是，Android系统允许用户自定义文字尺寸大小（小、正常、大、超大等等），当文字尺寸是“正常”时1sp=1dp=0.00625英寸，而当文字尺寸是“大”或“超大”时，1sp>1dp=0.00625英寸。类似我们在windows里调整字体尺寸以后的效果——窗口大小不变，只有文字大小改变。
 - <b>ppi</b><br>
 我们会经常看到iPad、iPhone是用PPI来表示屏幕密度，小米Pad也是用PPI来表示。
