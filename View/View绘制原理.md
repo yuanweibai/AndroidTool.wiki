@@ -101,6 +101,8 @@ View的draw(Canvas)方法中分为6步：
 
 如上图所示，在 `Activity#onResume()` 方法之后，调用 `WindowManager#addView()` 一直到 `WindowManagerGlobal#addView()` 方法中创建了 `ViewRootImpl` 对象，并调用其 `setView()` 方法，此方法就会走到 `doTraversal()` 方法，开始绘制 `View`。
 
+`doTraversal()` 方法中会调用 `preformTraversals()` 方法。
+
 ###三、View的invalidate()方法与postInvalidate()方法     
 
 ####1. invalidate()
@@ -148,7 +150,7 @@ requestLayout() 只会触发measure、layout，而invalidate()方法只会触发
 
 MeasureSpec 是 View 的一个静态内部类。
 
-MeasureSpec 封装了父布局对子元素的布局要求：模式和大小； MeasureSpec是一个int型，由32位组成，前两位代表模式，后30位代表大小；`View#onMeasure(int widthMeasureSpec, int heightMeasureSpec)` 此方法中就是两个 MeasureSpec，分别代表宽和高。
+MeasureSpec 封装了父布局对子元素的布局要求：模式和大小； MeasureSpec把一个由32位组成的 int 型分成两部分：前两位代表模式，后30位代表大小；`View#onMeasure(int widthMeasureSpec, int heightMeasureSpec)` 此方法中就是两个 MeasureSpec，分别代表宽和高。
 
 **模式(model)：**
 
