@@ -2,7 +2,7 @@
 
 ###一、Activity 中 View 视图的关系
 
-![](images/views/view_activity.png)
+![](images/view_activity.png)
 
 TitleActionBar是手机的通知栏，ContentView才是我们设置的布局View；
 
@@ -51,7 +51,7 @@ TitleActionBar是手机的通知栏，ContentView才是我们设置的布局View
 ###二、View的绘制分为三步： measure 、layout、draw
 
 
-![](images/views/view绘制原理.jpg)
+![](images/view绘制原理.jpg)
 
 ####2.1 measure
 
@@ -97,7 +97,7 @@ View的draw(Canvas)方法中分为6步：
 
 以 `Activity` 为例，如下：
 
-![](images/views/ViewRootImpl的创建.jpg)
+![](images/ViewRootImpl的创建.jpg)
 
 如上图所示，在 `Activity#onResume()` 方法之后，调用 `WindowManager#addView()` 一直到 `WindowManagerGlobal#addView()` 方法中创建了 `ViewRootImpl` 对象，并调用其 `setView()` 方法，此方法就会走到 `doTraversal()` 方法，开始绘制 `View`。
 
@@ -316,7 +316,7 @@ sUseZeroUnspecifiedMeasureSpec = targetSdkVersion < Build.VERSION_CODES.M;
                    
 ###七、xml 布局文件是如何加载的？
 
-![](images/views/View添加到Activity的流程.jpg)
+![](images/View添加到Activity的流程.jpg)
 
 所有的布局文件都是通过 `LayoutInflater` 加载的，并把子 `View` 添加到外层 `ViewGroup` 中。
 

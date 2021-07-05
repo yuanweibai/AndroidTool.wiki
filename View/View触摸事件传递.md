@@ -1,6 +1,6 @@
 ##View 触摸事件传递
 
-![](images/views/View的事件分发机制.jpg)
+![](images/View的事件分发机制.jpg)
 
 **注意：** 触摸事件先从最内层 `View#onTouchEvent()` 方法向外层 `View#onTouchEvent()` 传递。
 
