@@ -91,6 +91,17 @@ View的draw(Canvas)方法中分为6步：
 
 6. Draw decorations (scrollbars for instance) 对View的滚动条进行绘制；onDrawForeground(canvas) -> onDrawScrollBars(canvas)
 
+**一般分为6步：（如果有必要就会执行）**
+
+- 第一步：绘制背景，drawBackground(canvas)
+- 第二步：保存 canvas#layer，即离屏缓存，canvas.getSaveCount();
+- 第三步：onDraw() 方法，真正绘制View的内容，此方法一般是在非 ViewGroup 的 View 中实现，如：TextView、ImageView，而ViewGroup 的子类中一般不实现，LinearLayout 只是画了分割线；
+- 第四步：dispatchDraw()，绘制子View，一般是 ViewGroup 及其子类实现该方法，而非 ViewGroup 的子类一般不实现此方法。
+- 第五步：绘制边缘效果及恢复缓存，restore layers
+- 第六步：onDrawForeground(canvas)，绘制一些前景效果，滚动条等；
+
+第二步和第五步都执行或者都不执行。
+
 ###`ViewRootImpl` 什么时候创建的？
 
 `ViewRootImpl` 是在 `Activity#onResume()` 之后创建的。
