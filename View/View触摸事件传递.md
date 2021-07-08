@@ -460,6 +460,10 @@ public class InnerView extends View implements NestedScrollingChild2 {
 
 在 `ACTION_MOVE` 时，需调用 `dispatchNestedPreScroll()` 方法，最后把未消费的滑动距离计算出，当前 View 再消费。
 
+**RecyclerView 也实现了 NestedScrollingChild 接口，**因此 RecyclerView 可以作为内层嵌套 View 滚动。
+
+
+
 
 
 
