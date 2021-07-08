@@ -154,4 +154,322 @@ getParent() 其实获取的就是该 View 的外层ViewGroup，requestDisallowIn
 在ViweGroup#dispatchTouchEvent() 方法中时先判断 `mGroupFlags` 标志位，然后才有可能调用 `onInterceptTouchEvent()` 方法。
 
 
-###五、View#setClickable() 方法
+## 嵌套滚动：NestedScroll
+
+Android 提供了 `NestedScrollView`，可以实现嵌套滚动。
+
+### 实现嵌套滚动的方法
+
+主要涉及四个类：
+
+1. NestedScrollingParent: 外层的 View 需要实现此接口
+2. NestedScrollingParentHelper: 此类有 NestedScrollingParent 中大部分方法，即我们借助此类来实现 NestedScrollingParent 中的方法
+3. NestedScrollingChild: 内层的 View 需要实现此接口
+4. NestedScrollingChildHelper: 此类有 NestedScrollingChild 中大部分方法，即我们借助此类来实现 NestedScrollingChild 中的方法
+
+**举例：**
+
+![](images/nested_scroll.gif)
+
+如上，浅蓝色背景的大方块是外层 View，记为 OuterView；橘黄色背景的小方块是内层 View，记为 InnerView。
+
+点击 InnerView 滑动，如果 OuterView 有滑动空间，则先滑动 OuterView，再滑动 InnerView。
+
+代码如下：
+
+`OutterView.java`
+
+```
+public class OuterView extends RelativeLayout implements NestedScrollingParent2 {
+
+    private static final String TAG = OuterView.class.getSimpleName();
+
+    private NestedScrollingParentHelper parentHelper;
+
+    public OuterView(Context context) {
+        this(context, null);
+    }
+
+    public OuterView(Context context, AttributeSet attrs) {
+        this(context, attrs, 0);
+    }
+
+    public OuterView(Context context, AttributeSet attrs, int defStyleAttr) {
+        super(context, attrs, defStyleAttr);
+        parentHelper = new NestedScrollingParentHelper(this);
+    }
+
+    @Override
+    public boolean onStartNestedScroll(@NonNull View child, @NonNull View target, int axes, int type) {
+        Log.e(TAG, String.format("onStartNestedScroll, child = %s, target = %s, nestedScrollAxes = %d", child, target, axes));
+        return true;
+    }
+
+    @Override
+    public void onNestedScrollAccepted(@NonNull View child, @NonNull View target, int axes, int type) {
+        Log.e(TAG, String.format("onNestedScrollAccepted, child = %s, target = %s,axes = %d", child, target, axes));
+        parentHelper.onNestedScrollAccepted(child, target, axes, type);
+    }
+
+    @Override
+    public void onStopNestedScroll(@NonNull View target, int type) {
+        Log.e(TAG, "onStopNestedScroll");
+        parentHelper.onStopNestedScroll(target, type);
+    }
+
+    @Override
+    public void onNestedScroll(@NonNull View target, int dxConsumed, int dyConsumed, int dxUnconsumed, int dyUnconsumed, int type) {
+        Log.e(TAG, String.format("onNestedScroll, target = %s,dxConsumed = %d,dyConsumed = %d,dxUnconsumed = %d,dyUnconsumed = %d", target, dxConsumed, dyConsumed, dxUnconsumed, dyUnconsumed));
+    }
+
+    @Override
+    public void onNestedPreScroll(@NonNull View target, int dx, int dy, @NonNull int[] consumed, int type) {
+        final float shouldMoveY = getY() + dy;
+        final View parent = (View) getParent();
+        int consumedY;
+        if (shouldMoveY <= 0) {
+            consumedY = -(int) getY();
+        } else if (shouldMoveY >= parent.getHeight() - getHeight()) {
+            consumedY = (int) (parent.getHeight() - getHeight() - getY());
+        } else {
+            consumedY = dy;
+        }
+
+        final float shouldMoveX = getX() + dx;
+        int consumedX;
+        if (shouldMoveX <= 0) {
+            consumedX = -(int) getX();
+        } else if (shouldMoveX >= parent.getWidth() - getWidth()) {
+            consumedX = (int) (parent.getWidth() - getWidth() - getX());
+        } else {
+            consumedX = dx;
+        }
+        setX(getX() + consumedX);
+        setY(getY() + consumedY);
+        consumed[0] = consumedX;
+        consumed[1] = consumedY;
+        Log.e(TAG, String.format("onNestedPreScroll, dx = %d,dy = %d,consumed = %s", dx, dy, consumed));
+    }
+
+    @Override
+    public boolean onNestedFling(View target, float velocityX, float velocityY, boolean consumed) {
+        Log.e(TAG, String.format("onNestedFling,velocityX = %f,velocityY = %f,consumed = %b", velocityX, velocityY, consumed));
+        return true;
+    }
+
+    @Override
+    public boolean onNestedPreFling(View target, float velocityX, float velocityY) {
+        Log.e(TAG, String.format("onNestedPreScroll, velocityX = %f,velocityY = %f", velocityX, velocityY));
+        return true;
+    }
+
+    @Override
+    public int getNestedScrollAxes() {
+        Log.e(TAG, "getNestedScrollAces");
+        return parentHelper.getNestedScrollAxes();
+    }
+}
+```
+
+**`InnerView.java`:**
+
+```
+public class InnerView extends View implements NestedScrollingChild2 {
+
+    private static final String TAG = InnerView.class.getSimpleName();
+
+    private int[] consumed = new int[2];
+    private int[] offsetInWindow = new int[2];
+
+    private final NestedScrollingChildHelper childHelper;
+
+    public InnerView(Context context) {
+        this(context, null);
+    }
+
+    public InnerView(Context context, @Nullable AttributeSet attrs) {
+        this(context, attrs, 0);
+    }
+
+    public InnerView(Context context, @Nullable AttributeSet attrs, int defStyleAttr) {
+        super(context, attrs, defStyleAttr);
+        childHelper = new NestedScrollingChildHelper(this);
+        setNestedScrollingEnabled(true);
+    }
+
+    private float downY;
+    private float downX;
+
+    @Override
+    public boolean onTouchEvent(MotionEvent event) {
+        final int action = event.getAction();
+        final int pointerId = event.getPointerId(0);
+        switch (action) {
+            case MotionEvent.ACTION_DOWN:
+                downY = getPointerY(event, pointerId);
+                downX = getPointerX(event, pointerId);
+                if (downY == -1 || downX == -1) {
+                    return false;
+                }
+                startNestedScroll(ViewCompat.SCROLL_AXIS_VERTICAL | ViewCompat.SCROLL_AXIS_HORIZONTAL, ViewCompat.TYPE_TOUCH);
+                break;
+            case MotionEvent.ACTION_MOVE:
+                final float pointerY = getPointerY(event, pointerId);
+                final float pointerX = getPointerX(event, pointerId);
+
+                if (pointerY == -1 || pointerX == -1) {
+                    return false;
+                }
+                float deltaY = pointerY - downY;
+                float deltaX = pointerX - downX;
+
+                Log.e(TAG, String.format("downY = %f", downY));
+                Log.e(TAG, String.format("downX = %f", downX));
+                Log.e(TAG, String.format("before dispatchNestedPreScroll, deltaY = %f", deltaY));
+                Log.e(TAG, String.format("before dispatchNestedPreScroll, deltaX = %f", deltaX));
+                if (dispatchNestedPreScroll((int) deltaX, (int) deltaY, consumed, offsetInWindow, ViewCompat.TYPE_TOUCH)) {
+                    deltaY -= consumed[1];
+                    deltaX -= consumed[0];
+                    Log.e(TAG, String.format("after dispatchNestedPreScroll, deltaY = %f", deltaY));
+                    Log.e(TAG, String.format("after dispatchNestedPreScroll, deltaX = %f", deltaX));
+                }
+                if (Math.floor(Math.abs(deltaY)) == 0) {
+                    deltaY = 0;
+                }
+
+                if (Math.floor(Math.abs(deltaX)) == 0) {
+                    deltaX = 0;
+                }
+                View parent = (View) getParent();
+                setY(MathUtils.clamp(getY() + deltaY, 0, (parent.getHeight() - getHeight())));
+                setX(MathUtils.clamp(getX() + deltaX, 0, (parent.getWidth() - getWidth())));
+                break;
+        }
+        return true;
+    }
+
+    private float getPointerY(MotionEvent event, int pointerId) {
+        final int pointerIndex = event.findPointerIndex(pointerId);
+        if (pointerIndex < 0) {
+            return -1;
+        }
+        return event.getY(pointerIndex);
+    }
+
+    private float getPointerX(MotionEvent event, int pointerId) {
+        final int pointerIndex = event.findPointerIndex(pointerId);
+        if (pointerIndex < 0) {
+            return -1;
+        }
+        return event.getX(pointerIndex);
+    }
+
+    @Override
+    public void setNestedScrollingEnabled(boolean enabled) {
+        Log.e(TAG, String.format("setNestedScrollingEnabled , enabled = %b", enabled));
+        childHelper.setNestedScrollingEnabled(enabled);
+    }
+
+    @Override
+    public boolean isNestedScrollingEnabled() {
+        Log.e(TAG, String.format("isNestedScrollingEnabled"));
+        return childHelper.isNestedScrollingEnabled();
+    }
+
+    @Override
+    public boolean startNestedScroll(int axes, int type) {
+        Log.e(TAG, String.format("startNestedScroll, axes = %d", axes));
+        return childHelper.startNestedScroll(axes, type);
+    }
+
+    @Override
+    public void stopNestedScroll(int type) {
+        Log.e(TAG, String.format("StopNestedScroll"));
+        childHelper.stopNestedScroll(type);
+    }
+
+    @Override public boolean hasNestedScrollingParent(int type) {
+        Log.e(TAG, "hasNestedScrollingParent");
+        return childHelper.hasNestedScrollingParent();
+    }
+
+    @Override
+    public boolean dispatchNestedScroll(int dxConsumed, int dyConsumed, int dxUnconsumed, int dyUnconsumed, @Nullable int[] offsetInWindow, int type) {
+        final boolean b = childHelper.dispatchNestedScroll(dxConsumed, dyConsumed, dxUnconsumed, dyUnconsumed, offsetInWindow, type);
+        Log.e(TAG, String.format("dispatchNestedScroll , dxConsumed = %d , dyConsumed = %d, dxUnconsumed = %d, dyUnconsumed = %d, offsetInWindow = %s,", dxConsumed, dyConsumed, dxUnconsumed, dyUnconsumed, offsetInWindow));
+        return b;
+    }
+
+    @Override
+    public boolean dispatchNestedPreScroll(int dx, int dy, @Nullable int[] consumed, @Nullable int[] offsetInWindow, int type) {
+        final boolean b = childHelper.dispatchNestedPreScroll(dx, dy, consumed, offsetInWindow, type);
+        Log.e(TAG, String.format("dispatchNestedPreScroll, dx = %d,dy = %d,consumed = %s, offsetInWindow = %s", dx, dy, consumed, offsetInWindow));
+        return b;
+    }
+
+    @Override
+    public boolean dispatchNestedFling(float velocityX, float velocityY, boolean consumed) {
+        Log.e(TAG, String.format("dispatchNestedFling, velocityX = %f, velocityY = %f,consumed = %b", velocityX, velocityY, consumed));
+        return childHelper.dispatchNestedFling(velocityX, velocityY, consumed);
+    }
+
+    @Override
+    public boolean dispatchNestedPreFling(float velocityX, float velocityY) {
+        Log.e(TAG, String.format("dispatchNestedPreFling, velocityX = %f, velocityY = %f", velocityX, velocityY));
+        return childHelper.dispatchNestedPreFling(velocityX, velocityY);
+    }
+}
+```
+
+使用：
+
+```
+<rango.tool.androidtool.nestedscroll.OuterView
+    android:layout_width="300dp"
+    android:layout_height="300dp"
+    android:background="#04d0e2">
+    <rango.tool.androidtool.nestedscroll.InnerView
+        android:layout_width="100dp"
+        android:layout_height="100dp"
+        android:layout_centerHorizontal="true"
+        android:background="#ed7c2c" />
+</rango.tool.androidtool.nestedscroll.OuterView>
+```
+
+#### `NestedScrollingParent` 需要注意的几个方法：
+
+**onStartNestedScroll():**
+
+此方法必须返回 `true`，否则就无法实现嵌套滚动；
+
+**onNestedPreScroll(View target, int dx, int dy,int[] consumed, int type): **
+
+此方法就是处理当前 View 滚动的方法;
+
+`target` 就是内层触摸到的 View；
+
+`dx` 和 `dy` 就是当前手指滑动的距离；
+
+`consumed` 数组是记录当前 View 滚动的距离。
+
+#### `NestedScrollingChild` 需要注意的几个方法：
+
+必须调用 `setNestedScrollingEnabled(true)`；否则无法实现嵌套滚动，此方法内部再通过 `NestedScrollingChildHelper` 调用其对应的方法。
+
+在 `onTouchEvent()` 方法中，`ACTION_DOWN` 时需调用 `startNestedScroll()` 方法；
+
+在 `ACTION_MOVE` 时，需调用 `dispatchNestedPreScroll()` 方法，最后把未消费的滑动距离计算出，当前 View 再消费。
+
+
+
+
+
+
+
+
+
+
+
+
+
+
