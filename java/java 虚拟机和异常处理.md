@@ -30,7 +30,7 @@
 
 |类型|值域|默认值|java方法栈中占用的空间大小(32位/64位的HotSpot)|堆中占用的空间大小|
 |---|----|-----|----------------------|---------------|
-|boolean|{false,true}|false|4/8 (字节）|1 (字节)|
+|boolean|{false,true}|false|4/8 (字节）|单独使用 4 (字节)，数组 1（字节）|
 |byte|[-128,127]|0|4/8 (字节)|1 (字节)|
 |short|[-32768,32767]|0|4/8 (字节)|2 (字节)|
 |char|[0,65535]|'\u0000'|4/8 (字节)|2 (字节)|
@@ -39,9 +39,13 @@
 |long|[-2^63,2^63-1]|0L||8 (字节)|
 |double|~[-1.8E308,1.8E308]|+0.0D||8 (字节)|
 
-`boolean`在`java`虚拟机中对应的是**整数**：`true`是1，`false`是0；
+`boolean`在单独使用的时候，如：`boolean a = true`，编译后对应的是**整数，int**：`true`是1，`false`是0，因此此时 `boolean` 占用 4个字节；
 
-`boolean`字段只占用一个字节，而`boolean`数组则直接用`byte`数组来实现；在虚拟机中在存储`boolean`时，进行掩码操作，即只取整数的最后一位存入`boolean`字段或者数组中。
+在数组类型中使用 `boolean` 时，如：`boolean[] aa = new boolean[4];`，会被当作 `byte` 类型来处理，因此此时 `boolean` 占用 1 个字节。
+
+**总结：**
+
+`boolean` 单独使用时占用 4个字节，数组中使用时占用 1个字节。
 
 ###第三节课
 
@@ -129,7 +133,7 @@ hjmwmw.lover = lilw   // hjmwmw 引用 lilw
 可以理解为由**堆外指向堆内的引用**。`GC Roots`包括（但不限于）如下几种：
 
 - 已加载类中的**静态变量**
-- `Java`方法战帧中的局部变量
+- `Java`方法栈帧中的局部变量
 - 已启动且并未停止的`Java`线程
 - `JNI handles`
 - ...
@@ -191,6 +195,51 @@ java.lang.OutOfMemoryError: PermGen
 
 **堆内存申请流程**
 
+>// 分配了一个又一个对象
+>
+>放到Eden区
+>
+>// 不好，Eden区满了，只能GC(新生代GC：Minor GC)了
+>
+>把Eden区的存活对象copy到Survivor A区，然后清空Eden区（本来Survivor B区也需要清空的，不过本来就是空的）
+>
+>// 又分配了一个又一个对象
+>
+>放到Eden区
+>
+>// 不好，Eden区又满了，只能GC(新生代GC：Minor GC)了
+>
+>把Eden区和Survivor A区的存活对象copy到Survivor B区，然后清空Eden区和Survivor A区
+>
+>// 又分配了一个又一个对象
+>
+>放到Eden区
+>
+>// 不好，Eden区又满了，只能GC(新生代GC：Minor GC)了
+>
+>把Eden区和Survivor B区的存活对象copy到Survivor A区，然后清空Eden区和Survivor B区
+>
+>// ...
+>
+>// 有的对象来回在Survivor A区或者B区呆了比如15次，就被分配到老年代Old区
+>
+>// 有的对象太大，超过了Eden区，直接被分配在Old区
+>
+>// 有的存活对象，放不下Survivor区，也被分配到Old区
+>
+>// ...
+>
+>// 在某次Minor GC的过程中突然发现：
+>
+>// 不好，老年代Old区也满了，这是一次大GC(老年代GC：Major GC)
+>
+>Old区慢慢的整理一番，空间又够了
+>
+>// 继续Minor GC
+>
+>// ...
+
+ 
 当`new`一个对象时，从`Eden`区申请内存，当发现`Eden`区的内存耗尽了，则触发一次`Minor GC`，此时就会把`Eden`区和`from`指向的`Survivor`区中的存活对象复制到`to`指向的`Survivor`区中，然后交换`from`和`to`指针。当某个对象被复制的次数达到某个特定时，就会被晋升为老年代，移到老年代内存区。
 
 **疑问：**老年代中的对象也会引用新生代中的对象，所有在标记存活对象时，也需要扫描老年代中的对象，即老年代中的对象也可能作为`GC Roots`。**那这是不是要做全堆扫描呢？**
@@ -275,4 +324,23 @@ Thread.UncaughtExceptionHandler 是一个接口，我们可以自己实现此接
 利用此方法可以实现一个异常上报的系统，如 Bugly。要考虑上报时机、重试等。
 
 ####2. Crash 防护，主线程不因为异常而死亡
+
+```
+new Handler(Looper.getMainLooper()).postAtFrontOfQueue(new Runnable() {
+    @SuppressWarnings("InfiniteLoopStatement")
+    @Override
+    public void run() {
+        while (true) {
+            try {
+                // Inner loop
+                Looper.loop();
+            } catch (Throwable e) {
+                // 这可以检查发生的 crash，如果是可以忽略，那就无所谓；如果是不能忽略的，我们就可以主动在抛出该异常。 
+            }
+        }
+    }
+});
+```
+
+有个死循环，主线程一旦发生崩溃，就会再次调用 Looper.loop() 方法，可以保证主线程不死。
 

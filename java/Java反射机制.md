@@ -2,6 +2,8 @@
 
 [Java反射全解析（使用、原理、问题、在Android中的应用）](https://www.jianshu.com/p/ab8812342658)
 
+[大家都说 Java 反射效率低，你知道原因在哪里么](https://juejin.cn/post/6844903965725818887)
+
 ###获取 Class 对象
 
 ```
@@ -51,7 +53,7 @@ Constructor[] constructors2 = clz.getDeclaredConstructors();
 
 #### 3. 构造一个实例对象
 
-**调用Class对象的newInstance方法: **
+**调用Class对象的newInstance方法:**
 
 ```
 Object user = clz.newInstance();
@@ -282,3 +284,12 @@ System.out.println("修改后"+User.name);
 ### 反射原理
 
 `native` 层的知识了。
+
+###  反射慢的原因
+
+1. Method#invoke 方法会对参数做封装和解封操作
+2. 需要检查方法可见性
+3. 需要校验参数
+4. 反射方法难以内联
+5. JIT 无法优化
+

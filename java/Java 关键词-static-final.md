@@ -59,7 +59,39 @@ static修饰的变量生命周期很长，从类加载到程序结束（app销�
 1. static修饰的方法必须实现，即不能被abstract修饰成抽象方法； 
 2. static也可以修饰代码块，即静态代码块；静态代码块也是在类加载的时候一块执行；
 3. static方法或static变量不依附任何实例对象，所以就没有this或super这么一说；
-           
+
+#### 10. null 调用静态方法
+
+```
+public class Test {
+   private static void testMethod(){
+        System.out.println("testMethod");
+   }
+   public static void main(String[] args) {
+        ((Test)null).testMethod();
+        
+        Test t = null;
+        t.testMethod();
+   }
+}
+```
+
+**输出结果：**
+
+```
+testMethod
+testMethod
+```
+
+1. 类方法（静态方法）的使用不依赖对象是否被创建；
+2. `null` 可以被强制转换成任何类型，可以通过被强转过的 `null` 来调用静态方法；
+
+**强制 null 的方法：**
+
+```
+  ((Test)null) 或者 Test t = null;
+```
+
 ###二、final关键字       
 
 ####1. final修饰的对象：
