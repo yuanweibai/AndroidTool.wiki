@@ -198,6 +198,13 @@ git branch --set-upstream-to=060/master master
 
 >Branch 'master' set up to track remote branch 'master' from '060'.
 
+**备注：**
+
+删除指定的远程仓库：
+
+```
+git remote rm origin   // origin 是我们起的远端仓库的名字
+```
 
 ## 多账户Git配置
 
