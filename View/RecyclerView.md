@@ -945,7 +945,7 @@ public void swapAdapter(Adapter adapter, boolean removeAndRecycleExistingViews) 
 
 ####4.1 相同方向的两个 RecyclerView 嵌套
 
-？？？？
+没有必要搞两个相同方向的 RecyclerView，用一个也能实现需求。
 
 ####4.2 不同方向的两个 `RecyclerView` 嵌套
 

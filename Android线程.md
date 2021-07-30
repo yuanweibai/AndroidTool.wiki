@@ -909,7 +909,7 @@ thread A wait end
 2. `lock.wait(long mills)` 方法就是让当前线程挂起 `mills` 毫秒，放入到对象 `lock` 的线程等待列表中，并释放锁；在 `mills` 毫秒之内如果调用了 `lock.notify()` 方法，此线程就有可能被唤醒（调用`notifyAll()` 方法肯定能唤醒此线程），并有可能执行（获得锁），如果没有调用 `notify()` 或者 `notifyAll()` 方法，就在 `mills` 毫秒后自动唤醒，并有可能执行(获得锁)；
 3. `lock.notify()` 方法是随机唤醒对象 `lock` 的线程等待列表中的任一线程，并从列表中移除，但是必须等到当前线程执行完，被唤醒的线程才能开始继续执行，即从 `lock.wait()` 的下一行开始执行；
 4. `lock.notifyAll()` 唤醒对象 `lock` 的线程等待列表中的所有线程，但是能不能得到 `lock` 对象的锁，就看运气了，先得到锁的线程先执行，其余的线程等待，直到获得锁。
-5. `wait()`、`notify()`、`notifyAll()` 这三个方法必须在**同步代码块（synchronized）**中调用，且必须是**对象锁**，如：`synchronized(lock){......}`；否则会抛出 `java.lang.IllegalMonitorStateException: object not locked by thread before wait()`。
+5. `wait()`、`notify()`、`notifyAll()` 这三个方法必须在**synchronized 修饰的非静态方法或者代码块**中调用，且必须是**对象锁**，如：`synchronized(lock){......}`；否则会抛出 `java.lang.IllegalMonitorStateException: object not locked by thread before wait()`。
 
 **在线程等待列表中的线程（调用wait()方法的线程），被唤醒的方式一般有如下三种：**
 

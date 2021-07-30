@@ -550,6 +550,15 @@ http://dev-colorphone-service.appcloudbox.net/user/UUAIMAVYVJJDC/reviewed_shows?
 
 用来删除服务器上的资源文件。
 
+###四、Http 请求数据量限制
+
+HTTP 协议并没有规定 GET/POST 的最大传输数据量；这个一般是由服务器或者客户端来决定。
+
+Chrome 浏览器对 GET 方法中的 URL 的最大长度限制是 8182 个字符，各个浏览器都有不同的限制。
+
+POST 方法按理说也是没有大小限制的，但是服务器处理程序对 POST 数据大小可能做了限制，如 Tomcat 默认配置是 2M。也可以把此配置改成 0，即代表没有限制。
+
+
 ----
 ----
 
