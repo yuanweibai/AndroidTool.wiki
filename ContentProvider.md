@@ -108,7 +108,7 @@ insert()、delete()、update()、query()这些方法的实现，都是跟数据�
 - 当 `ContentProvider` 注册在主进程中时，主进程启动的时候，就会创建该 `ContentProvider`，即调用 `ContentProvider#onCreate()` 方法，且 `ContentProvider` 中的所有方法都是默认在**【主线程】**中执行的，要注意如果是耗时任务需开启新的线程执行。
 - 当 `ContentProvider` 注册在其他进程中时，主进程启动的时候，并不会创建该 `ContentProvider`；只有当 `ContentProvider` 所在的进程创建的时候或者访问该 `ContentProvider` 的时候才会创建该 `ContentProvider`，即调用 `ContentProvider#onCreate()` 方法，且 `onCreate()` 是在该进程的**【主线程】**中执行的，但是 `query()` 、`insert()`、`delete()`、`update()`、`call()` 方法是在**【子线程】**中执行的，且是 `Binder` 子线程（系统为了进程间通信，创建的线程）。
 
-**总结：**
+**总结：**（经实现所得）
 
 1. `ContentProvider` 和调用者在同一进程时，`ContentProvider#onCreate()`方法是在主线程中调用的；但是`ContentProvider` 中的其他方法（`query()`、`insert()`、`update()`、`delete()`、`call()`）和调用者是在同一线程中，调用者在主线程，这些方法就在主线程中调用；调用者在子线程，这些方法就在子线程中调用。
 2. `ContentProvider` 和调用者不在同一进程时，`ContentProvider#onCreate()` 方法运行在自身所在进程的主线程中，其他方法（`query()`、`insert()`、`update()`、`delete()`、`call()`）运行在自身进程的 `Binder` 子线程中（系统为了进程间通信，创建的 `Binder` 线程）。
@@ -173,6 +173,32 @@ public synchronized Bundle call(@NonNull String method, @Nullable String arg, @N
     android:authorities="rango.tool.androidtool.provider.OtherProcessProvider"
     android:process=":other" />
 ```
+
+####补充：
+
+`android:multiprocess` 属性很关键，它决定了是否需要为每个调用该 ContentProvider 的进程创建一个 ContentProvider 实例对象。
+
+**`multiprocess = true` 的情况下：一个应用可能存在多个该 ContentProvider 实例对象**
+
+系统就会给每个调用该 ContentProvider 的进程创建一个 ContentProvider 的实例对象，这就相当于调用者和该 ContentProvider 在同一个进程中。
+
+如果该 ContentProvider 在该进程中已经创建了，则直接调用对应的方法；否则先创建该 ContentProvider 对象，再调用对应方法。
+
+此时的 android:process 的作用就是当 process 指定的进程启动时，会先创建该 ContentProvider 对象，当在该进程中调用该 ContentProvider 时，就不需要创建了，直接调用对应方法即可。
+
+**`multiprocess = false` 的情况下：这是默认情况，一个应用只有一个该 ContentProvider 的实例对象**
+
+系统只会创建一个 ContentProvider 实例对象，且就在 process 指定的进程中。
+
+调用时，会检查 ContentProvider 所在的进程有没有启动，如果已经启动了，则该 ContentProvider 就被创建了，则直接调用方法；否则先启动该进程，并创建该 ContentProvider，再调用方法。
+
+**实验所得：**
+
+ContentProvider#onCreate() 不管什么情况，只在自身实例对象所在进程的主线程中调用。
+
+ContentProvider#query()、insert()、update()、delete()、call() 等方法，当调用者和该 ContentProvider 实例对象在同一个进程时，调用者在哪个线程调用，这些方法就在哪个线程中执行，即同一线程中执行；当调用者和该 ContentProvider 实例对象不在同一个进程时，不管调用者在哪个线程调用，这些方法都在该 ContentProvider 对象所在进程的子线程中执行。
+
+因此我们要做好多线程同步的问题，在需要同步的方法上加 synchronized 关键字。
 
 ####2.3 利用ContentResolver来访问ContentProvider提供的数据
 

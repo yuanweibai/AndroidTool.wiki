@@ -293,3 +293,74 @@ System.out.println("修改后"+User.name);
 4. 反射方法难以内联
 5. JIT 无法优化
 
+### 如何防止反射实例化单例对象
+
+**单例对象的实现：**
+
+```
+public class PersonManager {
+    private PersonManager() {
+    }
+
+    private static class ClassHolder {
+        private static final PersonManager INSTANCE = new PersonManager();
+    }
+
+    public static PersonManager getInstance() {
+        return ClassHolder.INSTANCE;
+    }
+}
+```
+
+**反射创建单例对象：**
+
+```
+public static void main(String[] args) {
+    try {
+        Class cl = Class.forName("com.rango.wanjava.PersonManager");
+        Constructor constructor = cl.getDeclaredConstructor();
+        constructor.setAccessible(true);
+        Object obj1 = constructor.newInstance();
+        Object obj2 = constructor.newInstance();
+        if (obj1 == obj2){
+            System.out.println("obj1 与 obj2 是同一个对象");
+        }else {
+            System.out.println("obj1 与 obj2 不是同一个对象");
+        }
+    } catch (Exception e) {
+        e.printStackTrace();
+    }
+}
+```
+
+输出结果：
+
+```
+> Task :wanJava:Main.main()
+obj1 与 obj2 不是同一个对象
+```
+
+因此我们通过反射创建出了两个 PersonManager 的实例对象。
+
+**防止反射创建单例对象：**
+
+```
+public class PersonManager {
+
+    private PersonManager() {
+        if (ClassHolder.INSTANCE != null){
+            throw new RuntimeException("Not allow create more PersonManager object!!!");
+        }
+    }
+
+    private static class ClassHolder {
+        private static final PersonManager INSTANCE = new PersonManager();
+    }
+
+    public static PersonManager getInstance() {
+        return ClassHolder.INSTANCE;
+    }
+}
+```
+
+方法就是在构造方法中判断自己的单例对象不为空的话，就抛出异常。第一次调用构造函数时，自己的单例对象还是 null。
