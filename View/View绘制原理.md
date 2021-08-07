@@ -319,13 +319,21 @@ sUseZeroUnspecifiedMeasureSpec = targetSdkVersion < Build.VERSION_CODES.M;
 
 自定义view 的四个构造函数的区别：
 
-1、View(Context context) 用于在代码中创建一个view; 
+- View(Context context): 用于在代码中 new View(Context) 来创建 View 对象；
+- View(Context context, AttributeSet attrs): 当自定义View在 xml 布局文件中使用时，会调用这个构造方法；
+- View(Context context, AttributeSet attrs,int defStyle): 这可以自定义一些默认属性，如 Button:
 
-2、View(Context context, @Nullable AttributeSet attrs)：
+```
+public Button(Context context, AttributeSet attrs) {
+    this(context, attrs, com.android.internal.R.attr.buttonStyle);
+}
+```
 
-当inflate 一个xml文件时，通过此构造函数来初始化一个view；
+- View(Context context,AttributeSet attrs,int defStyle,int defStyleRes): 也是可以自定义一些其他属性，等等；
 
-3、View(Context context, @Nullable AttributeSet attrs, int defStyleAttr): 
+在一个自定义 View 在 xml 布局文件中使用时，加载完该布局，会调用该自定义View 的 onFinishInflate() 方法；因此我们通过 findViewById 时，需要在 onFinishInflate() 方法中执行；在构造方法中是获取不到的，findViewById 就会得到一个空对象。
+
+通过构造方法 new 一个自定义View，且在此构造方法中通过 LayoutInflater 加载一个布局时，在 LayoutInflater.from(context).inflate(...) 之后就可以通过 findViewById 获取 View 对象了；这种通过构造方法直接创建的View 是不会调用 onFinishInflate() 方法的。
                    
 ###七、xml 布局文件是如何加载的？
 
