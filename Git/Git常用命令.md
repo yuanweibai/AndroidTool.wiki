@@ -444,6 +444,7 @@ git reset --hard HEAD^
 34. git rebase branch_name  // 已branch_name作为基础点 
 35. git rebase -i //交互式rebase
 36. git revert commit_id // 撤销此commit，此命令会生成一个新的commit，push就可以了
+37.   git revert commit_id -m x   // 撤销一个 merge 后的 commit，x代表从左往右第几个分支，1是第一个分支，一般是当前分支。如：git revert 26236ca6 -m 1
 37. git stash // 保存到临时工作目录，从来没有被add过的文件无法识别，可以先 add 然后再stash，或者git stash -u
 38. git stash push -m message  //保存到临时工作目录，message是描述
 39. git stash list // 列出所有保存在临时工作目录下的记录

@@ -715,7 +715,123 @@ boolean draw(Canvas canvas, ViewGroup parent, long drawingTime) {
 2. 在该 ViewGroup 的构造方法中调用 setWillNotDraw(false)，will not draw 就是要不要跳过 draw() 方法，false 代表不跳过，即按照正常流程，从 draw() 方法开始绘制。
 3. 如果需要写一些绘制代码，优先考虑放在 onDraw() 方法中，因为 Android 有一些相关优化，在不需要重绘的情况，自动跳过 onDraw() 方法来提高效率。
 
-## 硬件加速注意的点
+## 硬件加速
+
+[Android硬件加速原理与实现简介](https://tech.meituan.com/2017/01/19/hardware-accelerate.html)
+
+[Android 硬件加速](https://www.codenong.com/cs105834124/)
+硬件加速就是使用 GPU 来执行所有的绘制操作。
+
+**软件绘制与硬件加速绘制流程如下：**
+
+![](images/hardware_software.png)
+
+####软件绘制模式
+
+1. 遍历 View 树，标志脏区；
+2. 直接绘制脏区涉及的 View。
+
+调用 `View#invalidate()` 方法后，遍历整个 View 树，计算出需要重绘的View（脏区）。
+
+**缺点：**
+
+没必要的绘制，假如 invalidate() 时，发现一个按钮所在区域为脏区，且该按钮有透明区域，遍历 View 树的过程中，就会把该脏区重叠的多数 View 都绘制了。这些 View 可能并没有发生改变，也不需要绘制。
+
+####硬件加速绘制模式
+
+1. 遍历 View 树，记录和更新 DisplayList；
+2. 使用 GPU 来绘制 DisplayList。
+
+硬件加速绘制模式也是通过 View#invalidate() 流程来记录和更新 DisplayList 的，没有失效的 View 就不会被重新添加到 DisplayList 中了。
+
+硬件加速是通过 View#updateDisplayListIfDirty() 方法来完成绘制的。 RenderNode 对象起到关键的作用。
+
+###硬件加速开关
+
+总共有4个级别，如下：
+
+**Application级别：**
+
+在 AndroidManifest.xml 中的 application 节点下设置，如下：
+
+```
+<application android:hardwareAccelerated="true" ...>
+```
+
+此级别可以控制整个应用程序开启或者关闭硬件加速。
+
+**Activity级别：**
+
+如果不想使整个应用都开启硬件加速，那就在 Activity 级别开启就行，也是在 AndroidManifest.xml 中设置；如下：
+
+```
+ <activity 
+      ...
+      android:hardwareAccelerated="true" />
+```
+
+只控制该 Activity 开启硬件加速；
+
+也可以在开启整个应用的硬件加速后，在某个 Activity 中关闭硬件加速。
+
+**Window 级别：**
+
+也可以在 Window 级别开启硬件加速，**只能开启，不能关闭**，如下：
+
+```
+window().setFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
+```
+
+可以应用在某些 dialog 中。
+
+**View 级别：**
+
+ View 级别设置的硬件加速作用于 Canvas，所以可以通过 `Canvas#isHardwareAccelerated()` 来判断是否开启硬件加速；如下：
+ 
+ ```
+View#setLayerType(View.LAYER_TYPE_HARDWARE,null); // 开启硬件加速
+View#setLayerType(View.LAYER_TYPE_SOFTWARE,null); // 关闭硬件加速
+ ```
+ 
+ 通过此方法设置的硬件加速，只影响 Canvas，并不影响 View，即不影响 `View#isHardwareAccelerated()` 的值。
+ 
+###判断是否开启硬件加速
+
+总共就提供了两种方法。
+
+**`View#isHardwareAccelerated()`:**
+
+此方法其实是判断该 View 所属的 Window 是否开启了硬件加速。因此该方法只能在 View 添加到 Window 后才能判断，否则就返回 false。
+
+在 `Activity#onCreate()` 直接调用此方法，必然是返回 false 的，此时 View 还没有添加到 Window 上。
+
+具体判断方法如下：
+
+```
+view.post(new Runnable() {
+    @Override
+    public void run() {
+        Log.e("view", "isHardwareAccelerated - " + view.isHardwareAccelerated());
+    }
+});
+```
+
+利用 `View#post()` 方法保证在添加到 Window 后才去判断是否开启硬件加速。
+
+只要 Window 级别开启了硬件加速，`View#isHardwareAccelerated()` 就是 true；Activity 级别会影响 Window 级别，Application 级别会影响整个应用。
+
+`View#setLayerType()` 方法并不会影响到 `View#isHardwareAccelerated()` 方法的值。
+
+**`Canvas#isHardwareAccelerated()`:**
+
+View 级别的设置硬件加速会影响到 `Canvas#isHardwareAccelerated()` 的值。
+
+此方法一般用在 `View#onDraw()` 方法中，此时 View 已经添加到 Window 上了。
+
+`View#setLayerType()` 会影响到此方法的值。
+
+###硬件加速的缺点
 
 1. 绘制 Path 时，可能会卡卡的，此时考虑关闭硬件加速试试（`setLayerType(LAYER_TYPE_SOFTWARE, null)`），尤其是有贝塞尔曲线的时候。
 
