@@ -720,6 +720,10 @@ boolean draw(Canvas canvas, ViewGroup parent, long drawingTime) {
 [Android硬件加速原理与实现简介](https://tech.meituan.com/2017/01/19/hardware-accelerate.html)
 
 [Android 硬件加速](https://www.codenong.com/cs105834124/)
+
+[不支持硬件加速的操作](https://developer.android.com/guide/topics/graphics/hardware-accel#unsupported)
+
+
 硬件加速就是使用 GPU 来执行所有的绘制操作。
 
 **软件绘制与硬件加速绘制流程如下：**
@@ -831,11 +835,45 @@ View 级别的设置硬件加速会影响到 `Canvas#isHardwareAccelerated()` �
 
 `View#setLayerType()` 会影响到此方法的值。
 
-###硬件加速的缺点
+###不支持硬件加速的操作
+
+[不支持硬件加速的操作](https://developer.android.com/guide/topics/graphics/hardware-accel#unsupported)
+
+这些不支持硬件加速的操作都是在不同的 api 才开始支持的。
+
+**常见的不支持硬件加速的操作：** 
+
+1. 使用 Paint#xfermode 的时候，不能开启硬件加速；
+2. 使用 ComposeShader 的时候，不能开启硬件加速；
+
+###硬件加速优点
+
+开启硬件加速可以使动画更快、更平滑；但是开启硬件加速会占用更多内存资源，因此当动画播放完，我们可以关闭硬件加速。如下：
+
+```
+view.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+ObjectAnimator animator = ObjectAnimator.ofFloat(view, "rotationY", 180);
+animator.addListener(new AnimatorListenerAdapter() {
+    @Override
+    public void onAnimationEnd(Animator animation) {
+        view.setLayerType(View.LAYER_TYPE_NONE, null);
+    }
+});
+animator.start();
+```
+
+###备注
 
 1. 绘制 Path 时，可能会卡卡的，此时考虑关闭硬件加速试试（`setLayerType(LAYER_TYPE_SOFTWARE, null)`），尤其是有贝塞尔曲线的时候。
 
 
+##View 使用建议
+
+1. 减少应用程序中 View 对象的数量；
+2. 避免过度绘制，减少布局文件的层级；
+3. 不要在绘制方法（onDraw()）中创建对象，paint 和 path 是经常就在 onDraw() 方法中创建了，要避免这种情况；
+4. 对于复杂形状，如果感觉卡卡的，就关闭硬件加速试试；
+5. 要小心使用关于 alpha 的方法，alpha 变化时，会消耗更多的内存资源，此时可以开启硬件加速，或者重写 onSetAlpha() 方法，使其返回 true，试试。
  
 
 
