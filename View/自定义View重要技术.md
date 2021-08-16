@@ -721,8 +721,6 @@ boolean draw(Canvas canvas, ViewGroup parent, long drawingTime) {
 
 [Android 硬件加速](https://www.codenong.com/cs105834124/)
 
-[不支持硬件加速的操作](https://developer.android.com/guide/topics/graphics/hardware-accel#unsupported)
-
 
 硬件加速就是使用 GPU 来执行所有的绘制操作。
 
@@ -800,6 +798,10 @@ View#setLayerType(View.LAYER_TYPE_SOFTWARE,null); // 关闭硬件加速
  
  通过此方法设置的硬件加速，只影响 Canvas，并不影响 View，即不影响 `View#isHardwareAccelerated()` 的值。
  
+ 如果该 `Canvas` 本来就已经开启了硬件加速，此时调用 `setLayerType(LAYER_TYPE_SOFTWARE,null)` 可以关闭硬件加速，此时 `Canvas#isHardwareAccelerated()` 是 `false`；此时在调用 `setLayerType(LAYER_TYPE_HARDWARE,null)` 会再次开启已经加速，此时  `Canvas#isHardwareAccelerated()` 是 `true`。
+ 
+ 如果该 `Canvas` 本来就没有开启硬件加速，则此时调用 `setLayerType(LAYER_TYPE_HARDWARE,null)` 是无法开启硬件加速的。
+ 
 ###判断是否开启硬件加速
 
 总共就提供了两种方法。
@@ -833,7 +835,7 @@ View 级别的设置硬件加速会影响到 `Canvas#isHardwareAccelerated()` �
 
 此方法一般用在 `View#onDraw()` 方法中，此时 View 已经添加到 Window 上了。
 
-`View#setLayerType()` 会影响到此方法的值。
+只有当该 `Canvas` 本来就开启硬件加速，此时调用 `View#setLayerType()` 才会影响到此方法的值；否则就不会影响。
 
 ###不支持硬件加速的操作
 
@@ -843,7 +845,7 @@ View 级别的设置硬件加速会影响到 `Canvas#isHardwareAccelerated()` �
 
 **常见的不支持硬件加速的操作：** 
 
-1. 使用 Paint#xfermode 的时候，不能开启硬件加速；
+1. 使用 `Paint#xfermode` 的时候，不能开启硬件加速；
 2. 使用 ComposeShader 的时候，不能开启硬件加速；
 
 ###硬件加速优点
@@ -862,6 +864,52 @@ animator.addListener(new AnimatorListenerAdapter() {
 animator.start();
 ```
 
+### `Canvas#save()`、`Canavs#saveLayer()`、`Canvas#restore()`、`Canvas#restoreToCount()`
+
+#### `save()` 方法
+
+`save()` 次数必须要**大于等于** `restore()` 次数，否则就会抛出异常。一般来说 `save()` 和 `restore()` 方法时成对出现的。
+
+`save()` 方法是把当前 canvas 的状态（matrix、clip等）保存到一个私有栈中，并返回一个 Int 值，代表此状态的一个标志，方便之后利用 `restoreToCount()` 恢复到此状态。
+
+`save` 方法调用后，可以继续调用 `translate()`、`concat()`等方法；当调用 `restore()` 或者 `restoreToCount()` 方法之后，`Canvas` 就会恢复到 `save()` 时的状态（matrix、clip、平移、旋转等）。
+
+`restore()` 就会恢复到上一次 `save()` 的状态，而 `restoreToCount(int saveCount)` 可以返回到指定的 `save()` 时的状态。
+
+#### `saveLayer()` 方法
+
+![](images/canvas_save_layer.png)
+
+`saveLayer()` 方法类似 `save()` 方法，但是它会创建一个 `offscreen bitmap`，即离屏缓存，称为 `Layer`；因此 `saveLayer()` 方法会比较耗资源，影响性能。
+
+`saveLayer()` 可以做一些重叠动画（如淡入淡出等）、地图（多个地图层）等。
+
+默认情况下 `Canvas` 只有一个 `Layer`，可以通过 `saveLayer` 创建多个 `Layer`，调用 `saveLayer` 方法之后，后续绘制的内容就会在新的 `Layer` 上绘制，如下代码：
+
+```
+@Override
+protected void onDraw(Canvas canvas) {
+	saveCount = canvas.saveLayer(rect, paint);
+	canvas.drawColor(Color.RED);
+	canvas.drawBitmap(bm, 200, 200, paint);
+	canvas.restore();
+	
+	canvas.drawBitmap(bm, 400, 400, paint);
+}
+```
+
+上述代码是先创建了一个 `Layer` 绘制了红色和一张图片，然后通过 `restore()` 方法恢复到之前的 `Layer`，再画一张图。
+
+`Paint#xfermode` 跟 `Canvas#saveLayer()` 是没有关系的。
+
+`Paint#xfermode` 是 `Canvas#draw(...,paint)` 此内容与之前的内容混合。即带 paint 参数的 `Canvas#draw()` 绘制内容与之前绘制的内容按照 `Paint#xfermode` 规则混合。
+
+#### `save()` 与 `saveLayer()` 对比
+
+1. `saveLayer()` 是新的图层，而 `save()` 只是保存当前 `Canvas` 的状态，并不是新的图层；
+2. `saveLayer()` 由于是新的图层，所以更耗资源，需谨慎使用。
+3. `saveLayer()` 可以指定区域。
+
 ###备注
 
 1. 绘制 Path 时，可能会卡卡的，此时考虑关闭硬件加速试试（`setLayerType(LAYER_TYPE_SOFTWARE, null)`），尤其是有贝塞尔曲线的时候。
@@ -873,7 +921,8 @@ animator.start();
 2. 避免过度绘制，减少布局文件的层级；
 3. 不要在绘制方法（onDraw()）中创建对象，paint 和 path 是经常就在 onDraw() 方法中创建了，要避免这种情况；
 4. 对于复杂形状，如果感觉卡卡的，就关闭硬件加速试试；
-5. 要小心使用关于 alpha 的方法，alpha 变化时，会消耗更多的内存资源，此时可以开启硬件加速，或者重写 onSetAlpha() 方法，使其返回 true，试试。
+5. 要小心使用关于 alpha 的方法，alpha 变化时，会消耗更多的内存资源，此时可以开启硬件加速，或者重写 onSetAlpha() 方法，使其返回 true，试试；
+6. 尽量少使用 `Canvas#saveLayer()` 方法。
  
 
 
