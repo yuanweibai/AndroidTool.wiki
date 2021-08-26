@@ -27,11 +27,13 @@
         }
     }
 ```
+
 注释就是说，`clipChildren` 是 `true` 就会限制子 `View` 的内容不能超过子 `View` 的边界。
 
 **重点：**是对 **子View** 的限制，而不是自己。
 
 **举例：**根 `View` 设置 `clipChildren="false"`
+
 ```
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
@@ -60,6 +62,7 @@
 
 </androidx.constraintlayout.widget.ConstraintLayout>
 ```
+
 上述代码，`RelativeLayout` 内有一个 `TextView`，且 `RelativeLayout` 设置 `clipChildren="true"`，且 `TextView` 向上移动 `20dp`，按理说 `TextView` 超出了 `RelativeLayout`；效果如下：
 
 ![](images/clipchildren_1.png)
@@ -132,4 +135,4 @@ public void setClipToPadding(boolean clipToPadding) {
     }
 }
 ```
-意思是说，如果 `clipToPadding` 设置成 `true`，则边缘效果就会到 `padding`  处就结束了，如 `RecyclerView` 的滑动效果。设置成 `false`，边缘效果就会忽略 `padding`。
+意思是说，如果 `clipToPadding` 设置成 `true`，则边缘效果就会到 `padding`  处就结束了，如 `RecyclerView` 的滑动效果，设置成 `false`，边缘效果就会忽略 `padding`，在滑动过程中就会在 `padding` 内显示 `item`，但是最后一个 `item` 会显示在 `padding` 上面，即屏幕底部会留出 `padding` 区域；

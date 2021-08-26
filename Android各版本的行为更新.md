@@ -30,6 +30,17 @@ Android 11 引入了一些变更和限制来加强用户隐私保护，其中包
     Package your-package-name: Use of fullScreenIntent requires the USE_FULL_SCREEN_INTENT permission
 ```
 
+全屏 Intent 通知：
+
+```
+NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_WHATEVER);
+
+    builder.setAutoCancel(true)
+             .xxx()
+             .setFullScreenIntent(buildPendingIntent(context, intent), true);
+```
+
+主要是在 `setFullScreenIntent()` 方法。
 
 #### 无论 `targetSdkVersion` 是多少，只要在 `Android 10` 及其以上的机子
 
@@ -63,7 +74,11 @@ TelephonyManager#getSubscriberId()
 
 这就导致我们无法在 `Android 10` 的机子上获取 `imei` 了，因此我们使用 `OAID` 作为唯一标示。
 
+**`onNewIntent()` 方法时机发生变化：**
 
+在 Android 10 以前：onNewIntent() -> onRestart() -> onStart() -> onResume()
+
+在 Android 10 及其以上：onRestart() -> onStart() -> onNewIntent() -> onResume()
 
 ### Android 9:
 
@@ -128,7 +143,7 @@ Android 9 引入 `CALL_LOG` 权限组并将 `READ_CALL_LOG`、`WRITE_CALL_LOG` �
 - 要通过 `PHONE_STATE` `Intent` 操作读取电话号码，同时需要 `READ_CALL_LOG` 权限和 `READ_PHONE_STATE` 权限。
 - 要从 `onCallStateChanged()` 中读取电话号码，只需要 `READ_CALL_LOG` 权限。 不需要 `READ_PHONE_STATE` 权限。
 
-**现在强制执行 FLAG_ACTIVITY_NEW_TASK 要求**
+**现在强制执行 `FLAG_ACTIVITY_NEW_TASK` 要求**
 
 在 Android 9 中，您不能从非 Activity 环境中启动 Activity，除非您传递 Intent 标志 `FLAG_ACTIVITY_NEW_TASK`。 如果您尝试在不传递此标志的情况下启动 Activity，则该 Activity 不会启动，系统会在日志中输出一则消息。
 

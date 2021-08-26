@@ -39,6 +39,8 @@
 2. 当在当前 `Activity` 中重新启动当前 `Activity` 时，会依次调用 `onPause()` -> `onNewIntent()` -> `onResume()`
 3. 当把 `Launcher` 设默且此 `Launcher` 处于 `onResume()` 状态，此时点击 `home` 键，会再次启动 `Launcher`，但是此时只会调用 `onNewIntent()` 方法。
 
+在 `Android 10` 及其以上，`onNewIntent()` 方法是在 onStart() 方法之后调用，如：`onRestart()` -> `onStart()` ->  `onNewIntent()`  -> `onResume()`
+
 **其他：**
 
 1. `onDestroy()` 方法只有在出 `Activity` 任务栈的时候调用，且有时候由于系统资源紧张，回收了`Activity`，那此 `Activity` 的 `onDestroy()` 就不会调用了；

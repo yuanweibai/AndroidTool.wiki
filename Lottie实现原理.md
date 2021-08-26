@@ -34,3 +34,14 @@
  private final List<ContentModel> shapes;
  private final LayerType layerType;
 ```
+
+
+###三、Lottie 性能调优
+
+**耗时行为：**
+
+lottie 存在 merge path。
+
+**解决方案：**
+
+联系设计师，去掉 merge path。
